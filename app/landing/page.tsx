@@ -11,8 +11,9 @@ import { MINTY_MODULE_URL } from "@/lib/mintyUrls";
  * entity_name=…` (gap 4, 2026-11-09: a code, never the token). The shared hook swaps the code for
  * the token, stores it (lib/auth.ts) and forwards to `next` - "/" when there is none: the
  * middleware moves it to the company's own list. Nothing to land with: back into Minty's
- * `/entity` (the entity list, or sign-in). A code that cannot be swapped says so, and Continue
- * goes that same way.
+ * `/entity` (the entity list, or sign-in). A used or run-out code goes that way by itself, once a
+ * minute (@minty/shared v0.43); otherwise a code that cannot be swapped says so, and Continue goes
+ * that same way.
  */
 const HOME = "/";
 const accountsApiUrl = () => MINTY_MODULE_URL;

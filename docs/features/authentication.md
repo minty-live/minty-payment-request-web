@@ -12,8 +12,9 @@ is `minty-accounts-api/docs/features/authentication.md`; minty-payment-request-a
 Minty links **Payments** to `/landing?code=<one-time code>&entity_id=&entity_name=&next=`
 (`app/landing/page.tsx`, the shared `@minty/shared/landing` hook since v0.16). **Gap 4
 (2026-11-09):** the page swaps the code for the token at accounts-api's `POST
-/api/handoff/redeem` (once, 2 minutes, from this origin only); a used or lapsed code says so, with
-a Continue back into Minty's `/entity`. A `?token=` in the address is never stored. The way back (`lib/mintyUrls.ts::buildMintyEnterUrl`, `/entity/<id>/enter?next=`)
+/api/handoff/redeem` (once, 2 minutes, from this origin only). Since `@minty/shared` v0.43
+(2026-12-01) the code leaves the address at once, and a used or lapsed code goes back into Minty's
+`/entity` by itself, once a minute per tab; otherwise it says so, with a Continue that goes there. A `?token=` in the address is never stored. The way back (`lib/mintyUrls.ts::buildMintyEnterUrl`, `/entity/<id>/enter?next=`)
 carries no token. The page stores the token, the entity id and name in cookies
 (`lib/auth.ts`: `billing_token`, `billing_entity_id`, `billing_entity_name`, `SameSite=Lax`,
 `Secure` on https, **exactly the token's 30 minutes** - Phase 9) and forwards to `next` (Flask sends the company's list or its
