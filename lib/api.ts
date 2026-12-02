@@ -1,4 +1,7 @@
 import type { ReaderStatus } from "@minty/shared/reader";
+import { goToTermsPanel, isTermsOwed, termsPanelUrl } from "@minty/shared/termsOwed";
+
+import { env } from "./env";
 import { type AuthInfo, getAuth, isTokenExpired, isTokenFresh, redirectToLogin } from "./auth";
 import { API_BASE } from "./apiBase";
 import { sessionExpired } from "./mintyUrls";
@@ -230,6 +233,8 @@ async function apiResponse(path: string, options: RequestInit = {}): Promise<Res
       );
     }
     const body = await res.json().catch(() => ({ detail: res.statusText }));
+    // The person owes the Terms (the T&C rework, 2026-12-02): the hub's acceptance panel, once.
+    if (isTermsOwed(res.status, body)) goToTermsPanel(termsPanelUrl(env.ACCOUNTS_API_URL));
     const rawDetail = body.detail ?? body.message;
     const msg = resolveApiErrorMessage(res.status, rawDetail, res.statusText);
     // `detail` keeps the server's own words for the shape-detectors above;

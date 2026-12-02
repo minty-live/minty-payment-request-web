@@ -26,6 +26,7 @@ import {
 } from "@minty/shared/sidebar";
 import { clearDraftsForUser } from "@minty/shared/drafts";
 import { guardLeave } from "@minty/shared/leaveGuard";
+import { goToTermsPanel, isTermsOwed, termsPanelUrl } from "@minty/shared/termsOwed";
 
 import { ApiError, logoutSession } from "@/lib/api";
 import { pushAppScrollLock } from "@/lib/appScrollRoot";
@@ -232,6 +233,8 @@ async function bearerJson<T>(base: string, path: string, init: HubRequest): Prom
     else if (onUnauthorized === "reauth") redirectToLogin();
     throw new ApiError(401, SESSION_ENDED);
   }
+  // The person owes the Terms (the T&C rework, 2026-12-02): the hub's acceptance panel, once.
+  if (isTermsOwed(res.status, body)) goToTermsPanel(termsPanelUrl(env.ACCOUNTS_API_URL));
   if (!res.ok) throw new ApiError(res.status, sentence(body) ?? HOUSE_FALLBACK);
   return body as T;
 }

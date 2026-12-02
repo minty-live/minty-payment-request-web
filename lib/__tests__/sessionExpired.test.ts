@@ -97,3 +97,47 @@ describe("a 401 whose sign-in has ended", () => {
     expect(back.pathname).toBe("/entity");
   });
 });
+
+// "Accept Minty's terms to continue" (the T&C rework, 2026-12-02, fail closed): every API answers a
+// person who owes the Terms with 403 `code: terms_acceptance_required` - the app goes to the hub's
+// acceptance panel (accounts-api's company list hand-off), once, and the call still rejects.
+describe("a refusal for the Terms", () => {
+  const assign = vi.fn<(url: string) => void>();
+
+  beforeEach(() => {
+    vi.stubGlobal("location", { ...window.location, assign });
+  });
+
+  afterEach(() => assign.mockReset());
+
+  it("goes to the acceptance panel once, from the bills and from the hub", async () => {
+    const { api, host, handedOver, shown } = await fresh();
+    const owed = await import("@minty/shared/termsOwed");
+    owed.resetTermsOwedForTests();
+    fetchMock.mockImplementation(async () =>
+      answer(403, {
+        detail: "Accept Minty's terms to continue.",
+        code: "terms_acceptance_required",
+      }),
+    );
+
+    const results = await Promise.allSettled([
+      api.fetchBills(),
+      host.mintyFetch("/api/me/profile"),
+    ]);
+
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+    expect(assign).toHaveBeenCalledTimes(1);
+    expect(assign).toHaveBeenCalledWith(`${env.ACCOUNTS_API_URL}/entity`);
+    expect(handedOver).toEqual([]);
+    expect(shown).toEqual([]);
+  });
+
+  it("any other 403 stays where it is", async () => {
+    const { api } = await fresh();
+    (await import("@minty/shared/termsOwed")).resetTermsOwedForTests();
+    fetchMock.mockResolvedValueOnce(answer(403, { detail: "You don't have access to that." }));
+    await api.fetchBills().catch(() => undefined);
+    expect(assign).not.toHaveBeenCalled();
+  });
+});

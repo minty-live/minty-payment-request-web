@@ -90,6 +90,8 @@ was on (`lib/mintyUrls.ts::sessionExpiredLoginUrl` + `companyHandoffUrl`, which 
 uses too; off a company page, `/entity`); the cookies are cleared first. Tests:
 `lib/__tests__/sessionExpired.test.ts`.
 
+**"Accept Minty's terms to continue" (the T&C rework, 2026-12-02, fail closed).** A 403 whose body carries `"code": "terms_acceptance_required"` - every API adds it when the person still owes Minty's Terms, or cannot be shown not to (minty-accounts-api `docs/features/authentication.md` section 4) - takes the person once to the hub's acceptance panel: accounts-api's `/entity`, which hands the browser to minty-web's company list, where it opens (`@minty/shared/termsOwed` - `lib/api.ts` and the hub calls in `components/ui/sidebarHost.ts`). The call still rejects with the sentence.
+
 The role and the module claims in the token (`lib/moduleClaims.ts`, `useUserRole`) are
 read for the **first paint only**; `components/ModuleGate.tsx` then confirms the
 entitlement from `GET /api/auth/entitlements` and the backend re-checks role and
