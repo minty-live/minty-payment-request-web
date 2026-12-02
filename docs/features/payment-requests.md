@@ -149,7 +149,13 @@ payment terms printed; "Please check. No due date on the invoice, so it's set to
 date. The bill may show as overdue once saved." - `DUE_FALLBACK_DETAIL`). The API always fills
 the due date once it has an invoice date (printed, else invoice date + terms, else the invoice
 date); a period-only bill's invoice date is the period's last day. Other filled fields keep the teal ring.
-Typing takes a field's outline away; Clear its orange; another file all of them. **Required fields a read left
+Typing takes a field's outline away; Clear its orange; another file all of them. **Confirm**
+(the owner, 2026-12-02; `@minty/shared` v0.46): an amber "Please check" line (the read is unsure;
+never a teal one) has Confirm in Clear's design - under the sentence on a phone, at the line's end
+from `sm` - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
+value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed asks
+first ("Check the suggestions?" - Go back to the first such field, or Confirm anyway; the same set
+is not asked twice). Save as Draft never asks. **Required fields a read left
 empty** (owner, 2026-11-23): after a read that filled anything, the supplier, account, amount and
 the two dates still empty turn red at once with their own sentences (`lib/formMessages.ts`) - with
 no error summary and no focus move, which stay a refused Confirm's (`ErrorSummary` shows only once
@@ -423,7 +429,10 @@ that component is gone, along with the unused `FileAttachmentPreviewLayer` and t
   preview the same way): `@minty/shared/filePreview`, imported through `lib/filePreview.ts`,
   which registers this app's outlined icon font and `fetchProxyBlob`; the pdf.js renderer is
   `@minty/shared/pdfPreview` and `next.config.ts` copies its assets with the preset's
-  `copyPdfjsAssets`. Add Payment's inline pane is the package's `FilePreviewPane`. It owns
+  `copyPdfjsAssets`. Add Payment's inline pane is the package's `FilePreviewPane`: since v0.45
+  (the owner, 2026-12-02, "fixed outline like Xero") a fixed frame - half the screen on a phone,
+  `min(70dvh,640px)` from `sm` - that the file scrolls inside, so a 4-page PDF no longer pushes
+  the fields down the modal; View full stays in the frame's corner. It owns
   `PreviewBlock` (image / pdf.js canvas / sandboxed iframe / "Preview is not available for
   this file type."), `usePinchZoom`, the `ViewFullButton` every inline pane puts in its
   top-right corner, and the overlay itself — a portal at `z-[340]`, above the modals'

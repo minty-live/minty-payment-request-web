@@ -69,6 +69,7 @@ import {
   type Exchange,
   AllowanceNote,
   canRead,
+  confirmed,
   ReaderNote,
   ReadFailedLine,
   ReadFailedNotice,
@@ -81,12 +82,15 @@ import {
   SuggestedLine,
   useDocumentReader,
   type ReaderStatus,
+  unconfirmed,
+  unconfirmedWarning,
   usedNote,
   withoutSuggestions,
 } from "@minty/shared/reader";
 import {
   CLEAR_LABEL,
   edited,
+  FIELD_NAMES,
   INVOICE_LATCH,
   invoiceSpec,
   invoiceState,
@@ -159,6 +163,24 @@ type ValidatedField =
   "billNo" | "amount" | "contact" | "accountCode" | "invoiceDate" | "dueDate" | "attachments";
 
 /** Each validated field's control, in the order the form shows them (the summary's order). */
+/** The suggested fields in the form's order, and each one's input (the warning's Go back goes there). */
+const SUGGESTED_ORDER: readonly InvoiceField[] = [
+  "invoiceDate",
+  "dueDate",
+  "amount",
+  "description",
+  "supplier",
+  "account",
+];
+const SUGGESTED_INPUT: Record<InvoiceField, string> = {
+  invoiceDate: "pr-invoice-date",
+  dueDate: "pr-due-date",
+  amount: "pr-amount",
+  description: "pr-description",
+  supplier: "pr-contact",
+  account: "pr-account",
+};
+
 const FIELD_ID: Record<ValidatedField, string> = {
   attachments: "pr-attachments",
   billNo: "pr-bill-no",
@@ -555,6 +577,10 @@ export function PaymentRequestModal({
   // an invoice that isn't one record of a payment (owner, 2026-11-23): nothing filled, and the form
   // says why - a line under the upload, or an OK-only question for several invoices
   const [refused, setRefused] = useState<EvidenceRefusal | null>(null);
+  // the owner, 2026-12-02: Confirm asks while suggestions are not confirmed; the fields it asked
+  // about, and the set already waved through with Confirm anyway (asked again only if it changes)
+  const [unconfirmedAsk, setUnconfirmedAsk] = useState<InvoiceField[] | null>(null);
+  const wavedThrough = useRef("");
   // a wrong or poor invoice (the user, 2026-11-24) - warnings only, nothing is stopped: what the
   // read says it may be instead, and the free photo check (no AI) of every photo attached
   const [documentWarning, setDocumentWarning] = useState<DocumentWarning | null>(null);
@@ -632,6 +658,11 @@ export function PaymentRequestModal({
   const clearSuggestion = (field: InvoiceField) =>
     applyReader(cleared(readerNow(), field, invoiceSpec(latest.current.defaults)));
   const takeSuggestion = (field: InvoiceField) => applyReader(usedNote(readerNow(), field));
+  const confirmSuggestion = (field: InvoiceField) => {
+    applyReader(confirmed(readerNow(), field));
+    // the button goes with the line: the keyboard goes to its field
+    document.getElementById(SUGGESTED_INPUT[field])?.focus();
+  };
 
   const readSupplierDetail = readNameDetail(
     readName,
@@ -669,6 +700,9 @@ export function PaymentRequestModal({
           }
           clearLabel={CLEAR_LABEL}
           onClear={() => clearSuggestion(field)}
+          // only on an amber line, where the read is unsure (the owner, 2026-12-02)
+          onConfirm={check ? () => confirmSuggestion(field) : undefined}
+          confirmLabel={`Confirm the ${FIELD_NAMES[field]}`}
         />
       );
     const note = readerAux.notes[field];
@@ -1062,6 +1096,12 @@ export function PaymentRequestModal({
     setFieldErrors({});
     setFormError(null);
     if (confirmSubmitting) return;
+    // suggestions not confirmed: ask first (the owner, 2026-12-02), unless this set was waved through
+    const open = unconfirmed(readerAux, SUGGESTED_ORDER);
+    if (open.length > 0 && open.join() !== wavedThrough.current) {
+      setUnconfirmedAsk(open);
+      return;
+    }
     setConfirmSubmitting(true);
     try {
       const amountStr = toAmountString(amount, currency.decimals) ?? "0";
@@ -1138,6 +1178,15 @@ export function PaymentRequestModal({
   };
 
   if (!open) return null;
+
+  // the warning on Confirm while suggestions are not confirmed (the owner, 2026-12-02)
+  const askWords = unconfirmedAsk
+    ? unconfirmedWarning(
+        "invoice",
+        unconfirmedAsk.map((f) => FIELD_NAMES[f]),
+        "confirm the payment request",
+      )
+    : null;
 
   return createPortal(
     <div
@@ -1689,6 +1738,26 @@ export function PaymentRequestModal({
         currencyCode={entityCurrency}
         saves={{ draft: () => void handleSaveDraft(), confirm: () => void handleConfirm() }}
       />
+      <ConfirmDialog
+        open={unconfirmedAsk !== null}
+        zIndex={440}
+        title={askWords?.title}
+        confirmVariant="primary"
+        confirmLabel="Confirm anyway"
+        backLabel="Go back"
+        onConfirm={() => {
+          wavedThrough.current = unconfirmedAsk?.join() ?? "";
+          setUnconfirmedAsk(null);
+          void handleConfirm();
+        }}
+        onClose={() => {
+          const first = unconfirmedAsk?.[0];
+          setUnconfirmedAsk(null);
+          if (first) document.getElementById(SUGGESTED_INPUT[first])?.focus();
+        }}
+      >
+        {askWords?.text}
+      </ConfirmDialog>
       <ConfirmDialog
         open={refused === "several_documents"}
         zIndex={440}

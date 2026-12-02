@@ -192,7 +192,7 @@ export const edited = (
 
 const hedge = (band: Band) => (band === "low" ? "might read" : "reads");
 
-const FIELD_NAMES: Record<InvoiceField, string> = {
+export const FIELD_NAMES: Record<InvoiceField, string> = {
   supplier: "supplier",
   invoiceDate: "invoice date",
   dueDate: "due date",

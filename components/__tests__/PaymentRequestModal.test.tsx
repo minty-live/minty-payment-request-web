@@ -123,7 +123,8 @@ const findViewer = async () => {
   const close = await screen.findByRole("button", { name: "Close preview" });
   return close.closest('[role="dialog"]') as HTMLElement;
 };
-const confirm = () => screen.getByRole("button", { name: /^Confirm/ });
+// the form's own Confirm, never a field's "Confirm the amount" (the owner, 2026-12-02)
+const confirm = () => screen.getByRole("button", { name: /^Confirm(ing…)?$/ });
 const saveDraft = () => screen.getByRole("button", { name: /Save as Draft/ });
 
 beforeEach(() => {

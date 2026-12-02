@@ -117,6 +117,16 @@ const shown = (iso: string) => formatIsoDateAsDdMmmYyyy(iso);
 const FAILED = "Minty couldn't read this invoice. Please try again or fill in the details.";
 const NO_TRIES_LEFT = "Minty couldn't read this invoice. Please fill in the details.";
 const tryAgain = () => within(dialog()).queryByRole("button", { name: "Try again" });
+/** The form's own Confirm - never a field's "Confirm the amount" (the owner, 2026-12-02). */
+const submitButton = () => within(dialog()).getByRole("button", { name: /^Confirm(ing…)?$/ });
+const WARNING = /Check the suggestions/;
+/** Confirm with suggestions not confirmed asks first (the owner, 2026-12-02): go on as it is. */
+const confirmAnyway = async () =>
+  userEvent.click(
+    within(await screen.findByRole("alertdialog", { name: WARNING })).getByRole("button", {
+      name: "Confirm anyway",
+    }),
+  );
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -245,7 +255,7 @@ describe("the invoice reader", () => {
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
 
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
 
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(seen.submits[0]).toMatchObject({
@@ -285,7 +295,8 @@ describe("the invoice reader", () => {
       ),
     ).toBeInTheDocument();
 
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
+    await confirmAnyway(); // a new supplier is amber and not confirmed: the warning asks first
 
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(seen.submits[0]).toMatchObject({
@@ -317,7 +328,7 @@ describe("the invoice reader", () => {
     await userEvent.type(byId("pr-contact"), "s");
     await userEvent.keyboard("{Escape}");
 
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
 
     expect(seen.submits).toHaveLength(0);
     expect(byId("pr-contact")).toHaveAttribute("aria-invalid", "true");
@@ -505,6 +516,99 @@ describe("the invoice reader", () => {
 
 // The company's AI allowance (shared with Petty Cash) and which file is read (the user, 2026-11-26:
 // the newest one attached, at once).
+// The owner, 2026-12-02: a small Confirm on every suggestion line, and a warning on the form's
+// Confirm while any suggestion is not confirmed (Go back / Confirm anyway). Save as Draft never asks.
+describe("confirming the reader's suggestions", () => {
+  const fieldButtons = () => within(dialog()).queryAllByRole("button", { name: /^Confirm the / });
+  // an inferred description: it and its account are amber, the rest teal
+  const UNSURE = {
+    ...READ,
+    suggestions: {
+      ...READ.suggestions,
+      description: field("Office chairs", "medium", { inferred: true }),
+    },
+  };
+  const readAll = async (answer: unknown = UNSURE) => {
+    const seen = serve({ extract: () => json(200, answer) });
+    show();
+    await attachAndRead(pdf());
+    await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
+    return seen;
+  };
+
+  it("puts Confirm on the amber lines only; it keeps the value and takes the line away", async () => {
+    await readAll();
+    // the owner, 2026-12-02: only where the read is unsure - never on a teal line
+    expect(fieldButtons().map((b) => b.getAttribute("aria-label"))).toEqual([
+      "Confirm the description",
+      "Confirm the account code",
+    ]);
+
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Confirm the description" }),
+    );
+
+    expect(byId("pr-description")).toHaveValue("Office chairs");
+    expect(within(dialog()).queryByRole("button", { name: "Confirm the description" })).toBeNull();
+    expect(byId("pr-description")).toHaveFocus();
+    expect(fieldButtons()).toHaveLength(1);
+  });
+
+  it("Confirm with an amber suggestion not confirmed asks first; Go back sends nothing and goes to it", async () => {
+    const seen = await readAll();
+    await userEvent.click(
+      within(dialog()).getByRole("button", { name: "Confirm the description" }),
+    );
+
+    await userEvent.click(submitButton());
+
+    const ask = await screen.findByRole("alertdialog", { name: WARNING });
+    expect(ask).toHaveTextContent(
+      "Minty filled the account code from the invoice and it isn't confirmed yet. Check it, or confirm the payment request as it is.",
+    );
+    expect(seen.submits).toEqual([]);
+    await userEvent.click(within(ask).getByRole("button", { name: "Go back" }));
+    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
+    expect(byId("pr-account")).toHaveFocus();
+    expect(seen.submits).toEqual([]);
+  });
+
+  it("Confirm anyway sends it once, as it is", async () => {
+    const seen = await readAll();
+    await userEvent.click(submitButton());
+    await confirmAnyway();
+
+    await waitFor(() => expect(seen.submits).toHaveLength(1));
+    expect(seen.submits[0]).toMatchObject({ amount: "1200.50" });
+  });
+
+  it("asks nothing once every amber suggestion is confirmed", async () => {
+    const seen = await readAll();
+    for (const button of fieldButtons()) await userEvent.click(button);
+    expect(fieldButtons()).toHaveLength(0);
+
+    await userEvent.click(submitButton());
+
+    await waitFor(() => expect(seen.submits).toHaveLength(1));
+    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
+  });
+
+  it("a read that is sure of everything (all teal) has no Confirm and asks nothing", async () => {
+    const seen = await readAll(READ);
+    expect(fieldButtons()).toHaveLength(0);
+
+    await userEvent.click(submitButton());
+
+    await waitFor(() => expect(seen.submits).toHaveLength(1));
+  });
+
+  it("Save as Draft never asks", async () => {
+    await readAll();
+    await userEvent.click(within(dialog()).getByRole("button", { name: "Save as Draft" }));
+    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
+  });
+});
+
 describe("reading on attach: the file and the company's AI allowance", () => {
   const OPEN = {
     enabled: true,
@@ -665,7 +769,7 @@ describe("an invoice in another currency", () => {
     // owner, 2026-11-23: the caution stays one sentence, no exchange-rate sentence
     expect(document.getElementById("pr-ai-caution")?.textContent).toBe(CAUTION);
 
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(seen.submits[0]).toMatchObject({
       amount: "96.82",
@@ -731,7 +835,7 @@ describe("an invoice in another currency", () => {
     expect(document.getElementById("pr-ai-caution")).toHaveTextContent(CAUTION);
     expect(document.getElementById("pr-ai-caution")).not.toHaveTextContent(/Frankfurter/);
 
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect((seen.submits[0] as { exchange?: unknown }).exchange ?? null).toBeNull();
   });
@@ -782,7 +886,7 @@ describe("the outlines after a read (the user, 2026-11-25)", () => {
     expect(byId("pr-description")).toHaveValue("");
     expect(byId("pr-description")).toHaveClass("ring-action-danger");
     expect(byId("pr-amount")).toHaveClass("ring-border-selected");
-    await userEvent.click(screen.getByRole("button", { name: /^Confirm/ }));
+    await userEvent.click(submitButton());
     await waitFor(() => expect(seen.submits).toHaveLength(1));
   });
 

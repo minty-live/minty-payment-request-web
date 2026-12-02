@@ -57,7 +57,7 @@ async function createRequest(page: Page): Promise<string> {
       buffer: Buffer.from("%PDF-1.4 e2e"),
     });
 
-  await dialog.getByRole("button", { name: /^Confirm/ }).click();
+  await dialog.getByRole("button", { name: /^Confirm(ing…)?$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
   return reference;
 }

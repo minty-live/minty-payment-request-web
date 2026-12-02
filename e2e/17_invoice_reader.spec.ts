@@ -82,6 +82,28 @@ test.beforeEach(async () => {
   await requireNextOnly();
 });
 
+// The owner, 2026-12-02: Confirm on an amber (unsure) suggestion keeps the value and drops its line.
+test("Confirm keeps an amber suggestion and takes its line away", async ({ page }) => {
+  const unsure = {
+    ...READ,
+    suggestions: {
+      ...READ.suggestions,
+      description: field("Office chairs", { band: "medium", confidence: 0.7, inferred: true }),
+    },
+  };
+  const { dialog } = await openAddDialog(page, true, unsure);
+  await dialog.locator('input[type="file"]').first().setInputFiles(PDF);
+  const description = dialog.locator("#pr-description");
+  await expect(description).toHaveValue("Office chairs");
+  await expect(dialog.getByRole("button", { name: "Confirm the amount" })).toHaveCount(0);
+
+  await dialog.getByRole("button", { name: "Confirm the description" }).click();
+  await expect(dialog.getByRole("button", { name: "Confirm the description" })).toHaveCount(0);
+  await expect(description).toHaveValue("Office chairs");
+  await expect(description).toBeFocused();
+  await expectNoSideScroll(page, page.viewportSize()?.width ?? 1280);
+});
+
 for (const size of [
   { width: 360, height: 740 },
   { width: 768, height: 1024 },
@@ -101,13 +123,15 @@ for (const size of [
     // owner, 2026-11-19: the caution under the filled fields, read with Confirm
     const caution = dialog.getByText("AI suggestions may be inaccurate.", { exact: true });
     await expect(caution).toBeVisible();
-    await expect(dialog.getByRole("button", { name: "Confirm" })).toHaveAccessibleDescription(
-      /^AI suggestions may be inaccurate/,
-    );
+    await expect(
+      dialog.getByRole("button", { name: "Confirm", exact: true }),
+    ).toHaveAccessibleDescription(/^AI suggestions may be inaccurate/);
     await expectNoSideScroll(page, size.width);
     await caution.scrollIntoViewIfNeeded();
     if (process.env.E2E_SHOTS)
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/prw-caution-${size.width}.png` });
+    // the owner, 2026-12-02: Confirm only where the read is unsure - this read is sure (teal)
+    await expect(dialog.getByRole("button", { name: /^Confirm the / })).toHaveCount(0);
   });
 }
 

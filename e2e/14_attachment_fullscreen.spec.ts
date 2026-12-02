@@ -226,7 +226,7 @@ test("the upload says it is mandatory, and red-lines only after a failed Confirm
     .filter({ hasText: "Click or drag files here to upload" });
   const before = await zone.evaluate((el) => getComputedStyle(el).borderColor);
 
-  await dialog.getByRole("button", { name: /^Confirm/ }).click();
+  await dialog.getByRole("button", { name: /^Confirm(ing…)?$/ }).click();
 
   await expect(
     dialog.locator("p", {

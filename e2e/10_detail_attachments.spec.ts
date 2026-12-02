@@ -164,7 +164,7 @@ test("a bank slip can be put on a payment, and read back", async ({ page }) => {
   await dialog.getByRole("button", { name: /account code/i }).click();
   await page.getByRole("option", { name: new RegExp(`^${fx.accountCode}`) }).click();
   await dialog.locator('input[type="file"]').first().setInputFiles(PDF);
-  await dialog.getByRole("button", { name: /^Confirm/ }).click();
+  await dialog.getByRole("button", { name: /^Confirm(ing…)?$/ }).click();
   await expect(dialog).toBeHidden({ timeout: 20_000 });
 
   await handoff(page, creds(), pagesOf(creds()).request("unused", reference));
