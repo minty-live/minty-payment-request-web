@@ -6,7 +6,6 @@ import { DraftRestore } from "@minty/shared/ui";
 import type { ThemedSelectOption } from "@/components/ThemedSelect";
 import {
   ApiError,
-  archivedContactsOf,
   dedupeEntityBillContactsForPicker,
   fetchBill,
   fetchEntityBillAccounts,
@@ -14,9 +13,9 @@ import {
   isDuplicateBillReferenceError,
   isXeroAuthError,
   publishBill,
+  restoredSentence,
   updateBill,
   XERO_RECONNECT_MESSAGE,
-  type ArchivedContact,
   type BillDetail,
   type EntityBillContact,
 } from "@/lib/api";
@@ -30,7 +29,6 @@ import {
   PICK_SUPPLIER_MESSAGE,
   supplierNeedsPick,
 } from "@/lib/paymentRequestBillMap";
-import { ArchivedContactsDialog } from "./ArchivedContactsDialog";
 import { BillActionBar } from "./BillActionBar";
 import { useToast } from "@/components/Toast";
 import {
@@ -445,8 +443,6 @@ export function EasyViewReadonlyBillDetailBody({
   const [fullBill, setFullBill] = useState<BillDetail | null>(null);
   const [loadErr, setLoadErr] = useState<string | null>(null);
   const [isPublishing, setIsPublishing] = useState(false);
-  /** A publish refused over contacts Xero archived (C4): map them, then publish again. */
-  const [archivedContacts, setArchivedContacts] = useState<ArchivedContact[] | null>(null);
   const { showToast } = useToast();
 
   useEffect(() => {
@@ -518,12 +514,9 @@ export function EasyViewReadonlyBillDetailBody({
       const d = billToDetailedInfo(updated);
       setDetail({ ...d, accountCode: enrichAccountCodeWithOptions(d.accountCode, []) });
       onBillUpdated?.();
+      const restored = restoredSentence(updated.restored_contacts);
+      if (restored) showToast(restored, "info");
     } catch (e) {
-      const archived = archivedContactsOf(e);
-      if (archived) {
-        setArchivedContacts(archived);
-        return;
-      }
       showToast(
         isXeroAuthError(e)
           ? XERO_RECONNECT_MESSAGE
@@ -535,7 +528,7 @@ export function EasyViewReadonlyBillDetailBody({
     } finally {
       setIsPublishing(false);
     }
-  }, [billId, onBillUpdated]);
+  }, [billId, onBillUpdated, showToast]);
 
   if (loading) {
     return (
@@ -573,16 +566,6 @@ export function EasyViewReadonlyBillDetailBody({
               isDraftBill={false}
               voidButtonTrailing
             />
-            {archivedContacts ? (
-              <ArchivedContactsDialog
-                contacts={archivedContacts}
-                onCancel={() => setArchivedContacts(null)}
-                onMapped={() => {
-                  setArchivedContacts(null);
-                  void handlePublishToXero();
-                }}
-              />
-            ) : null}
           </>
         ) : null
       }

@@ -35,11 +35,6 @@ vi.mock("@minty/shared/pdfPreview", () => ({
 
 const fetchMock = vi.fn<typeof fetch>();
 
-const XERO_CONTACTS = [
-  { xero_contact_id: "XA", name: "Alpha Ltd" },
-  { xero_contact_id: "XB", name: "Beta Ltd" },
-];
-
 const answer = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
@@ -60,8 +55,6 @@ function serve({
   save,
   upload,
   publish,
-  xeroContacts,
-  link,
 }: {
   detail?: ReturnType<typeof bill>;
   billAnswer?: () => Response;
@@ -71,10 +64,6 @@ function serve({
   upload?: () => Response;
   /** `POST /bills/{id}/publish/`. */
   publish?: () => Response;
-  /** `GET /entity-bill-contacts/xero/`. */
-  xeroContacts?: () => Response;
-  /** `POST /entity-bill-contacts/{id}/xero-link/`. */
-  link?: (path: string) => Response;
 } = {}) {
   const calls: Call[] = [];
   fetchMock.mockImplementation(async (input, init) => {
@@ -91,12 +80,6 @@ function serve({
     if (path.endsWith("/auth/entitlements")) return answer(200, { billing_enabled: true });
     if (path.endsWith("/profile/me")) return answer(200, { member_entity_ids: [ENTITY_ID] });
     if (path.endsWith("/entity-bill-contacts/")) return answer(200, SUPPLIERS);
-    if (path.endsWith("/entity-bill-contacts/xero/")) {
-      return (xeroContacts ?? (() => answer(200, XERO_CONTACTS)))();
-    }
-    if (method === "POST" && path.endsWith("/xero-link/")) {
-      return (link ?? (() => answer(200, { message: "Mapped.", contact_id: "c" })))(path);
-    }
     if (path.includes("/entity-bill-accounts/")) return answer(200, entityBillAccounts());
     if (path.endsWith("/audit")) return answer(200, [audit({ bill_id: BILL_ID })]);
     if (path.endsWith("/payments")) return answer(200, { paid_total: "0.00", payments });
@@ -553,167 +536,44 @@ describe("publishing it", () => {
   });
 });
 
-// "Map it to another contact now" (owner's decisions, C4, 2026-11-19): a publish refused over
-// contacts Xero archived without a merge opens a form to map each one, then publishes again.
-describe("a contact archived in Xero at publish", () => {
-  const ARCHIVED = {
-    detail:
-      "Kee Wah is archived in Xero. Restore it in Xero, or map it to another contact now.\n" +
-      "Star Ferry is archived in Xero. Restore it in Xero, or map it to another contact now.",
-    archived_contacts: [
-      { id: "mc-1", name: "Kee Wah" },
-      { id: "mc-2", name: "Star Ferry" },
-    ],
-  };
-  const publishCalls = (calls: Call[]) =>
-    calls.filter((c) => c.path.endsWith(`/bills/${BILL_ID}/publish/`));
-  const linkCalls = (calls: Call[]) => calls.filter((c) => c.path.endsWith("/xero-link/"));
-
-  async function publishAndOpen() {
+// An archived supplier is restored by the publish itself (the owner, 2026-12-02 - replaces C4's
+// "map it to another contact now" form): the page names it in a toast, and nothing is asked.
+describe("an archived supplier at publish", () => {
+  async function publish() {
     show();
     await loaded();
     await userEvent.click(screen.getByRole("button", { name: "More payment actions" }));
     await userEvent.click(await screen.findByRole("menuitem", { name: "Publish" }));
-    const dialog = await screen.findByRole("dialog", {
-      name: "Some contacts are archived in Xero",
-    });
-    await waitFor(() =>
-      expect(within(dialog).getByRole("combobox", { name: "Map Kee Wah to" })).toBeEnabled(),
-    );
-    return dialog;
   }
 
-  async function pick(dialog: HTMLElement, label: string, option: string) {
-    const box = within(dialog).getByRole("combobox", { name: label });
-    await userEvent.click(box);
-    await userEvent.clear(box);
-    await userEvent.click(await screen.findByRole("option", { name: option }));
-  }
-
-  it("opens a form with each contact's sentence and a picker of the company's Xero contacts", async () => {
-    serve({ publish: () => answer(409, ARCHIVED) });
-    const dialog = await publishAndOpen();
-
-    expect(
-      within(dialog).getByText(
-        "Kee Wah is archived in Xero. Restore it in Xero, or map it to another contact now.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText(
-        "Star Ferry is archived in Xero. Restore it in Xero, or map it to another contact now.",
-      ),
-    ).toBeInTheDocument();
-    expect(
-      within(dialog).getByText("Or restore it in Xero, then publish again."),
-    ).toBeInTheDocument();
-    expect(document.querySelector("[data-toast-type='error']")).toBeNull();
-    const map = within(dialog).getByRole("button", { name: "Map and publish" });
-    expect(map).toBeDisabled();
-    expect(
-      within(dialog).getByText("Choose a Xero contact for each contact above to continue."),
-    ).toBeInTheDocument();
-    await pick(dialog, "Map Kee Wah to", "Alpha Ltd");
-    expect(map).toBeDisabled();
-    expect(
-      within(dialog).getByText("Choose the Xero contact for Star Ferry to continue."),
-    ).toBeInTheDocument();
-  });
-
-  it("Map and publish maps each contact, toasts each answer, then publishes again", async () => {
-    let published = 0;
+  it("names the supplier the publish restored, and asks nothing", async () => {
     const { calls } = serve({
       publish: () =>
-        published++ === 0 ? answer(409, ARCHIVED) : answer(200, bill({ id: BILL_ID })),
-      link: (path) =>
-        answer(200, {
-          message: path.includes("mc-1")
-            ? "Kee Wah now uses Alpha Ltd in Xero."
-            : "Star Ferry now uses Beta Ltd in Xero.",
-          contact_id: "c",
-        }),
+        answer(200, { ...bill({ id: BILL_ID }), restored_contacts: [{ id: "mc-1", name: "Kee Wah" }] }),
     });
-    const dialog = await publishAndOpen();
-    await pick(dialog, "Map Kee Wah to", "Alpha Ltd");
-    await pick(dialog, "Map Star Ferry to", "Beta Ltd");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Map and publish" }));
+    await publish();
 
-    expect(await screen.findByText("Kee Wah now uses Alpha Ltd in Xero.")).toBeInTheDocument();
-    expect(screen.getByText("Star Ferry now uses Beta Ltd in Xero.")).toBeInTheDocument();
-    expect(linkCalls(calls)).toEqual([
-      {
-        path: expect.stringMatching(/\/entity-bill-contacts\/mc-1\/xero-link\/$/),
-        method: "POST",
-        body: { xero_contact_id: "XA" },
-      },
-      {
-        path: expect.stringMatching(/\/entity-bill-contacts\/mc-2\/xero-link\/$/),
-        method: "POST",
-        body: { xero_contact_id: "XB" },
-      },
-    ]);
-    await waitFor(() => expect(publishCalls(calls)).toHaveLength(2));
+    expect(await screen.findByText("Restored Kee Wah to publish.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.endsWith(`/bills/${BILL_ID}/publish/`))).toHaveLength(1);
     expect(screen.queryByRole("dialog", { name: /archived in Xero/ })).toBeNull();
+    expect(document.querySelector("[data-toast-type='error']")).toBeNull();
   });
 
-  it("keeps the form open with a refused mapping's sentence, and never maps one twice", async () => {
-    let refusals = 0;
-    const { calls } = serve({
-      publish: () => answer(409, ARCHIVED),
-      link: (path) =>
-        path.includes("mc-2") && refusals++ === 0
-          ? answer(404, { detail: "That Xero contact is gone. Choose another one." })
-          : answer(200, { message: "Mapped.", contact_id: "c" }),
-    });
-    const dialog = await publishAndOpen();
-    await pick(dialog, "Map Kee Wah to", "Alpha Ltd");
-    await pick(dialog, "Map Star Ferry to", "Beta Ltd");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Map and publish" }));
-
-    expect(
-      await within(dialog).findByText("That Xero contact is gone. Choose another one."),
-    ).toBeInTheDocument();
-    expect(publishCalls(calls)).toHaveLength(1);
-
-    await pick(dialog, "Map Star Ferry to", "Alpha Ltd");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Map and publish" }));
-    await waitFor(() => expect(publishCalls(calls)).toHaveLength(2));
-    expect(linkCalls(calls).map((c) => c.path.split("/").at(-3))).toEqual(["mc-1", "mc-2", "mc-2"]);
+  it("says nothing extra when nothing was restored", async () => {
+    serve({ publish: () => answer(200, bill({ id: BILL_ID })) });
+    await publish();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith("/publish/") && i?.method === "POST")).toBe(true));
+    expect(screen.queryByText(/^Restored /)).toBeNull();
   });
 
-  it("Go back closes it and sends nothing", async () => {
-    const { calls } = serve({ publish: () => answer(409, ARCHIVED) });
-    const dialog = await publishAndOpen();
-    await pick(dialog, "Map Kee Wah to", "Alpha Ltd");
-    await userEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
-
-    expect(screen.queryByRole("dialog", { name: /archived in Xero/ })).toBeNull();
-    expect(linkCalls(calls)).toHaveLength(0);
-    expect(publishCalls(calls)).toHaveLength(1);
-  });
-
-  it("Escape closes it too", async () => {
-    serve({ publish: () => answer(409, ARCHIVED) });
-    await publishAndOpen();
-    await userEvent.keyboard("{Escape}");
-    expect(screen.queryByRole("dialog", { name: /archived in Xero/ })).toBeNull();
-  });
-
-  it("a 409 without archived contacts still toasts as before", async () => {
-    serve({
-      publish: () => answer(409, { detail: "This payment request is already being published." }),
-    });
-    show();
-    await loaded();
-    await userEvent.click(screen.getByRole("button", { name: "More payment actions" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Publish" }));
+  it("a refusal (a name clash, or Xero keeping it archived) toasts the API's sentence", async () => {
+    const clash = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
+    serve({ publish: () => answer(409, { detail: clash }) });
+    await publish();
 
     await waitFor(() =>
-      expect(document.querySelector("[data-toast-type='error']")).toHaveTextContent(
-        "This payment request is already being published.",
-      ),
+      expect(document.querySelector("[data-toast-type='error']")).toHaveTextContent(clash),
     );
-    expect(screen.queryByRole("dialog", { name: /archived in Xero/ })).toBeNull();
   });
 });
 

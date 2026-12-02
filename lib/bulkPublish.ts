@@ -1,27 +1,25 @@
 import {
   ApiError,
-  archivedContactsOf,
   isXeroAuthError,
   publishBill,
   XERO_RECONNECT_MESSAGE,
-  type ArchivedContact,
+  type PublishedBill,
+  type RestoredContact,
 } from "@/lib/api";
 
 /**
- * Bulk Publish on the list (owner's decisions C4, 2026-11-19): each selected bill is published on
- * its own and EVERY answer is waited for, so one refusal never hides what the others did. The
- * answers are sorted three ways:
+ * Bulk Publish on the list: each selected bill is published on its own and EVERY answer is waited
+ * for, so one refusal never hides what the others did. The answers are sorted:
  *
  * - `published` - in Xero now;
- * - `archived` - refused because Xero archived a contact the bill uses (409 `archived_contacts`):
- *   each contact once, however many bills share it, and the bills to publish again once mapped
- *   (the same dialog a single bill opens);
- * - `failed` - any other refusal, with the API's own sentence (a Xero sign-in problem reads as the
+ * - `restored` - the archived suppliers those publishes restored first (the owner, 2026-12-02), each
+ *   once however many bills share it;
+ * - `failed` - any refusal, with the API's own sentence (a Xero sign-in problem reads as the
  *   reconnect sentence, as on a single bill).
  */
 export type BulkPublishResult = {
   published: string[];
-  archived: { contacts: ArchivedContact[]; billIds: string[] };
+  restored: RestoredContact[];
   failed: { id: string; message: string }[];
 };
 
@@ -29,32 +27,24 @@ const NOT_SENT = "This payment didn't quite make it over to Xero. Mind trying ag
 
 export async function publishEach(
   ids: readonly string[],
-  publish: (id: string) => Promise<unknown> = publishBill,
+  publish: (id: string) => Promise<Partial<PublishedBill> | unknown> = publishBill,
 ): Promise<BulkPublishResult> {
   const answers = await Promise.allSettled(ids.map((id) => publish(id)));
-  const result: BulkPublishResult = {
-    published: [],
-    archived: { contacts: [], billIds: [] },
-    failed: [],
-  };
+  const result: BulkPublishResult = { published: [], restored: [], failed: [] };
   const seen = new Set<string>();
   answers.forEach((answer, i) => {
     const id = ids[i];
     if (answer.status === "fulfilled") {
       result.published.push(id);
-      return;
-    }
-    const err: unknown = answer.reason;
-    const archived = archivedContactsOf(err);
-    if (archived) {
-      result.archived.billIds.push(id);
-      for (const contact of archived) {
+      const restored = (answer.value as Partial<PublishedBill> | null | undefined)?.restored_contacts ?? [];
+      for (const contact of restored) {
         if (seen.has(contact.id)) continue;
         seen.add(contact.id);
-        result.archived.contacts.push(contact);
+        result.restored.push(contact);
       }
       return;
     }
+    const err: unknown = answer.reason;
     result.failed.push({
       id,
       message: isXeroAuthError(err)
@@ -68,7 +58,7 @@ export async function publishEach(
 }
 
 /**
- * One toast for the refusals that are not about archived contacts: the count, then each distinct
+ * One toast for the refusals: the count, then each distinct
  * sentence once (three bills refused for the same reason say it once). Null when there are none.
  */
 export function failedSummary(failed: BulkPublishResult["failed"]): string | null {

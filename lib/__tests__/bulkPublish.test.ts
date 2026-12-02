@@ -3,19 +3,13 @@ import { describe, expect, it } from "vitest";
 import { ApiError, XERO_RECONNECT_MESSAGE } from "@/lib/api";
 import { failedSummary, publishEach } from "@/lib/bulkPublish";
 
-const archived = (...contacts: { id: string; name: string }[]) =>
-  new ApiError(409, "Kee Wah is archived in Xero.", undefined, {
-    detail: "Kee Wah is archived in Xero.",
-    archived_contacts: contacts,
-  });
+const restored = (...contacts: { id: string; name: string }[]) => ({ restored_contacts: contacts });
 
 describe("publishEach", () => {
   it("waits for every bill and sorts the answers", async () => {
     const answers: Record<string, () => Promise<unknown>> = {
       a: async () => ({}),
-      b: async () => {
-        throw archived({ id: "c-kee", name: "Kee Wah" });
-      },
+      b: async () => restored({ id: "c-kee", name: "Kee Wah" }),
       c: async () => {
         throw new ApiError(422, "This payment request has no line items yet.");
       },
@@ -24,25 +18,22 @@ describe("publishEach", () => {
 
     const result = await publishEach(["a", "b", "c", "d"], (id) => answers[id]());
 
-    expect(result.published).toEqual(["a", "d"]);
-    expect(result.archived).toEqual({
-      contacts: [{ id: "c-kee", name: "Kee Wah" }],
-      billIds: ["b"],
-    });
+    expect(result.published).toEqual(["a", "b", "d"]);
+    expect(result.restored).toEqual([{ id: "c-kee", name: "Kee Wah" }]);
     expect(result.failed).toEqual([
       { id: "c", message: "This payment request has no line items yet." },
     ]);
   });
 
-  it("lists a contact once however many bills share it", async () => {
-    const result = await publishEach(["a", "b"], async (id) => {
-      throw id === "a"
-        ? archived({ id: "c-kee", name: "Kee Wah" })
-        : archived({ id: "c-kee", name: "Kee Wah" }, { id: "c-sam", name: "Sam's Fish" });
-    });
+  it("lists a restored supplier once however many bills share it", async () => {
+    const result = await publishEach(["a", "b"], async (id) =>
+      id === "a"
+        ? restored({ id: "c-kee", name: "Kee Wah" })
+        : restored({ id: "c-kee", name: "Kee Wah" }, { id: "c-sam", name: "Sam's Fish" }),
+    );
 
-    expect(result.archived.contacts.map((c) => c.name)).toEqual(["Kee Wah", "Sam's Fish"]);
-    expect(result.archived.billIds).toEqual(["a", "b"]);
+    expect(result.restored.map((c) => c.name)).toEqual(["Kee Wah", "Sam's Fish"]);
+    expect(result.published).toEqual(["a", "b"]);
   });
 
   it("says the reconnect sentence for a Xero sign-in problem, and its own for a network one", async () => {

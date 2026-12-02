@@ -404,10 +404,8 @@ describe("bulk Publish", () => {
     status: "submitted",
     contact: "Lee Garden",
   });
-  const ARCHIVED = {
-    detail: "Kee Wah is archived in Xero. Restore it in Xero, or map it to another contact now.",
-    archived_contacts: [{ id: "mc-kee", name: "Kee Wah" }],
-  };
+  /** The answer when the publish restored the archived supplier first (the owner, 2026-12-02). */
+  const RESTORED = { ...KEE, restored_contacts: [{ id: "mc-kee", name: "Kee Wah" }] };
 
   async function publishThree() {
     await loaded();
@@ -418,82 +416,54 @@ describe("bulk Publish", () => {
     await userEvent.click(screen.getByRole("menuitem", { name: "Publish" }));
   }
 
-  it("opens the archived-contact form, maps, and publishes only the bills it held back", async () => {
+  it("publishes every bill, names the restored supplier once, and the refusal in its own toast", async () => {
     const published: string[] = [];
-    let keeTries = 0;
     serve({
       pages: [[KEE, SAM, LEE]],
       route: (path, init) => {
         const m = path.match(/\/bills\/([^/]+)\/publish\/$/);
         if (m && init?.method === "POST") {
           published.push(m[1]);
-          if (m[1] === "b-kee") return keeTries++ === 0 ? answer(409, ARCHIVED) : answer(200, KEE);
+          if (m[1] === "b-kee") return answer(200, RESTORED);
           if (m[1] === "b-lee")
             return answer(400, {
               detail: "Lee Garden has no account code yet. Add one to publish it.",
             });
           return answer(200, SAM);
         }
-        if (path.endsWith("/entity-bill-contacts/xero/"))
-          return answer(200, [{ xero_contact_id: "x-kwb", name: "Kee Wah Bakery" }]);
-        if (path.endsWith("/entity-bill-contacts/mc-kee/xero-link/"))
-          return answer(200, {
-            message: "Kee Wah now uses Kee Wah Bakery in Xero.",
-            contact_id: "mc-kee",
-          });
         return undefined;
       },
     });
     show();
     await publishThree();
 
-    const dialog = await screen.findByRole("dialog", { name: "A contact is archived in Xero" });
-    expect(published.sort()).toEqual(["b-kee", "b-lee", "b-sam"]);
+    expect(await screen.findByText("Restored Kee Wah to publish.")).toBeInTheDocument();
     expect(
       await screen.findByText(
         "1 payment request wasn't published. Lee Garden has no account code yet. Add one to publish it.",
       ),
     ).toBeInTheDocument();
-
-    const box = within(dialog).getByRole("combobox", { name: "Map Kee Wah to" });
-    await userEvent.click(box);
-    await userEvent.clear(box);
-    await userEvent.click(await screen.findByRole("option", { name: "Kee Wah Bakery" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Map and publish" }));
-
-    await waitFor(() =>
-      expect(screen.queryByRole("dialog", { name: "A contact is archived in Xero" })).toBeNull(),
-    );
-    await waitFor(() => expect(published.filter((id) => id === "b-kee")).toHaveLength(2));
-    expect(published.filter((id) => id !== "b-kee").sort()).toEqual(["b-lee", "b-sam"]);
+    expect(published.sort()).toEqual(["b-kee", "b-lee", "b-sam"]);
+    expect(screen.queryByRole("dialog", { name: "A contact is archived in Xero" })).toBeNull();
   });
 
-  it("Go back leaves the held bills unpublished and the list reloaded", async () => {
-    // list reads made once publishing began: the reload that shows what went
-    let readsAfterPublish = 0;
-    let publishing = false;
+  it("a name clash stops only that bill, with the API's sentence", async () => {
+    const clash = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
     serve({
       pages: [[KEE, SAM, LEE]],
-      onBills: () => {
-        if (publishing) readsAfterPublish++;
-      },
       route: (path, init) => {
-        if (/\/publish\/$/.test(path) && init?.method === "POST") publishing = true;
         if (/\/bills\/b-kee\/publish\/$/.test(path) && init?.method === "POST")
-          return answer(409, ARCHIVED);
+          return answer(409, { detail: clash });
         if (/\/publish\/$/.test(path) && init?.method === "POST") return answer(200, SAM);
-        if (path.endsWith("/entity-bill-contacts/xero/"))
-          return answer(200, [{ xero_contact_id: "x-kwb", name: "Kee Wah Bakery" }]);
         return undefined;
       },
     });
     show();
     await publishThree();
 
-    const dialog = await screen.findByRole("dialog", { name: "A contact is archived in Xero" });
-    await waitFor(() => expect(readsAfterPublish).toBeGreaterThan(0));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Go back" }));
-    expect(screen.queryByRole("dialog", { name: "A contact is archived in Xero" })).toBeNull();
-    expect(document.querySelector("[data-toast-type='error']")).toBeNull();
+    expect(
+      await screen.findByText(`1 payment request wasn't published. ${clash}`),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/^Restored /)).toBeNull();
   });
 });

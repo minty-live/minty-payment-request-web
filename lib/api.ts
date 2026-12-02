@@ -22,7 +22,7 @@ export class ApiError extends Error {
     public status: number,
     message: string,
     detail?: string,
-    /** The whole parsed answer, for a refusal that carries more than its sentence (C4's `archived_contacts`). */
+    /** The whole parsed answer, for a refusal that carries more than its sentence (DUP1's `duplicates`). */
     public body?: unknown,
   ) {
     super(message);
@@ -701,9 +701,9 @@ export function returnBill(
   });
 }
 
-/** Publish a bill to Xero (single bill). */
-export function publishBill(billId: string): Promise<BillDetail> {
-  return apiFetch<BillDetail>(`/bills/${billId}/publish/`, {
+/** Publish a bill to Xero (single bill). The answer is the bill, plus the supplier the publish restored first. */
+export function publishBill(billId: string): Promise<PublishedBill> {
+  return apiFetch<PublishedBill>(`/bills/${billId}/publish/`, {
     method: "POST",
   });
 }
@@ -968,30 +968,21 @@ export function createEntityBillContact(payload: { name: string }): Promise<Enti
 }
 
 /**
- * A contact the bill uses that Xero archived without merging it (owner's decisions, C4,
- * 2026-11-19): the publish answers 409 with these and sends nothing. A merged one is followed to
- * the contact Xero kept with no question; Minty never restores anything in the customer's Xero.
+ * A supplier the publish restored before sending (the owner, 2026-12-02 - replaces the decisions doc's
+ * C4 question): archived in Minty it is active again, archived in Xero it is set ACTIVE there, and
+ * the publish goes on. Nothing is asked.
  */
-export type ArchivedContact = { id: string; name: string };
+export type RestoredContact = { id: string; name: string };
 
-/** One of the company's active Xero contacts (`GET /entity-bill-contacts/xero/`). */
-export type XeroBillContact = { xero_contact_id: string; name: string };
+/** `POST /bills/{id}/publish/`'s answer. */
+export type PublishedBill = BillDetail & { restored_contacts?: RestoredContact[] };
 
-/** A publish refusal's `archived_contacts` (a 409), or null for any other error. */
-export function archivedContactsOf(err: unknown): ArchivedContact[] | null {
-  if (!(err instanceof ApiError) || err.status !== 409) return null;
-  const list = (err.body as { archived_contacts?: unknown } | null | undefined)?.archived_contacts;
-  if (!Array.isArray(list)) return null;
-  const contacts = list.filter(
-    (c): c is ArchivedContact =>
-      !!c && typeof c === "object" && typeof c.id === "string" && typeof c.name === "string",
-  );
-  return contacts.length ? contacts : null;
-}
-
-/** The doc's sentence for one archived contact (the API joins one per contact with "\n"). */
-export function archivedContactSentence(name: string): string {
-  return `${name} is archived in Xero. Restore it in Xero, or map it to another contact now.`;
+/** The toast for the suppliers a publish restored, or null when it restored none. */
+export function restoredSentence(contacts: readonly RestoredContact[] | undefined): string | null {
+  const names = Array.from(new Set((contacts ?? []).map((c) => c.name)));
+  if (names.length === 0) return null;
+  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  return `Restored ${list} to publish.`;
 }
 
 /** A bill with the same date, supplier and amount as the one being saved (DUP1). */
@@ -1020,22 +1011,6 @@ export function duplicateBillsOf(
     sentence: typeof body?.detail === "string" ? body.detail : err.message,
     duplicates: list as DuplicateBill[],
   };
-}
-
-/** The company's active Xero contacts, to map an archived one to. */
-export function fetchXeroBillContacts(): Promise<XeroBillContact[]> {
-  return apiFetch<XeroBillContact[]>("/entity-bill-contacts/xero/");
-}
-
-/** Map a Minty contact to a Xero contact; the answer's sentence says what happened. */
-export function linkBillContactToXero(
-  contactId: string,
-  xeroContactId: string,
-): Promise<{ message: string; contact_id: string }> {
-  return apiFetch(`/entity-bill-contacts/${encodeURIComponent(contactId)}/xero-link/`, {
-    method: "POST",
-    body: JSON.stringify({ xero_contact_id: xeroContactId }),
-  });
 }
 
 // ── Auth ─────────────────────────────────────────────────────────────

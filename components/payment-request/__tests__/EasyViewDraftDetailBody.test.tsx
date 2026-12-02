@@ -71,12 +71,6 @@ function serve({
     if (path.endsWith("/auth/entitlements")) return answer(200, { billing_enabled: true });
     if (path.endsWith("/profile/me")) return answer(200, { member_entity_ids: [ENTITY_ID] });
     if (path.endsWith("/entity-bill-contacts/")) return answer(200, SUPPLIERS);
-    if (path.endsWith("/entity-bill-contacts/xero/")) {
-      return answer(200, [{ xero_contact_id: "XA", name: "Alpha Ltd" }]);
-    }
-    if (method === "POST" && path.endsWith("/xero-link/")) {
-      return answer(200, { message: "Kee Wah now uses Alpha Ltd in Xero.", contact_id: "mc-1" });
-    }
     if (method === "POST" && path.endsWith(`/bills/${BILL_ID}/publish/`)) {
       return (publish ?? (() => answer(200, detail)))();
     }
@@ -241,9 +235,8 @@ describe("a settled request opened in the list", () => {
     expect(screen.queryByRole("button", { name: /Void/i })).not.toBeInTheDocument();
   });
 
-  // Owner's decisions C4 (2026-11-19): a contact Xero archived without a merge is mapped here.
-  it("asks to map a contact archived in Xero, then publishes again", async () => {
-    let published = 0;
+  // An archived supplier is restored by the publish itself (the owner, 2026-12-02): named in a toast.
+  it("names the supplier the publish restored, and asks nothing", async () => {
     const paid = bill({
       id: BILL_ID,
       status: "paid",
@@ -253,33 +246,16 @@ describe("a settled request opened in the list", () => {
     });
     const { calls } = serve({
       detail: paid,
-      publish: () =>
-        published++ === 0
-          ? answer(409, {
-              detail:
-                "Kee Wah is archived in Xero. Restore it in Xero, or map it to another contact now.",
-              archived_contacts: [{ id: "mc-1", name: "Kee Wah" }],
-            })
-          : answer(200, paid),
+      publish: () => answer(200, { ...paid, restored_contacts: [{ id: "mc-1", name: "Kee Wah" }] }),
     });
     showReadonly();
     await loaded();
 
     await userEvent.click(screen.getByRole("button", { name: /Publish to Xero/ }));
-    const dialog = await screen.findByRole("dialog", { name: "A contact is archived in Xero" });
-    const picker = within(dialog).getByRole("combobox", { name: "Map Kee Wah to" });
-    await waitFor(() => expect(picker).toBeEnabled());
-    await userEvent.click(picker);
-    await userEvent.click(await screen.findByRole("option", { name: "Alpha Ltd" }));
-    await userEvent.click(within(dialog).getByRole("button", { name: "Map and publish" }));
 
-    expect(await screen.findByText("Kee Wah now uses Alpha Ltd in Xero.")).toBeInTheDocument();
-    await waitFor(() =>
-      expect(calls.filter((c) => c.path.endsWith(`/bills/${BILL_ID}/publish/`))).toHaveLength(2),
-    );
-    expect(calls.find((c) => c.path.endsWith("/xero-link/"))?.body).toEqual({
-      xero_contact_id: "XA",
-    });
+    expect(await screen.findByText("Restored Kee Wah to publish.")).toBeInTheDocument();
+    expect(calls.filter((c) => c.path.endsWith(`/bills/${BILL_ID}/publish/`))).toHaveLength(1);
+    expect(screen.queryByRole("dialog", { name: /archived in Xero/ })).toBeNull();
   });
 
   it("says so in the API's own words when it will not load", async () => {

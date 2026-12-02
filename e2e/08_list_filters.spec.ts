@@ -379,17 +379,14 @@ for (const width of [1280, 1440]) {
   });
 }
 
-// Bulk Publish when Xero archived a contact a bill uses (owner's decisions C4, 2026-11-19): the
-// list opens the same form a single bill does, maps the contact, and publishes only that bill
-// again - at a phone's width first (the card list picks rows too since 2026-11-19), then the table.
+// Bulk Publish when a bill's supplier is archived (the owner, 2026-12-02 - replaces C4's map-now
+// form): the publish restores it and goes on, and the list names it in a toast - at a phone's width
+// first (the card list picks rows too), then the table.
 for (const width of [360, 1024, 1440]) {
-  test(`bulk Publish maps a contact Xero archived, then publishes that bill, at ${width}px`, async ({
-    page,
-  }) => {
+  test(`bulk Publish restores an archived supplier and says so, at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
     await stubApi(page, { bills: ROWS });
     const published: string[] = [];
-    let held = true;
     const reply = (route: import("@playwright/test").Route, status: number, body: unknown) =>
       route.fulfill({
         status,
@@ -401,27 +398,14 @@ for (const width of [360, 1024, 1440]) {
       if (route.request().method() === "OPTIONS") return route.fallback();
       const id = new URL(route.request().url()).pathname.split("/").at(-3)!;
       published.push(id);
-      if (id === "b-3000" && held) {
-        return reply(route, 409, {
-          detail:
-            "Exact Three Thousand is archived in Xero. Restore it in Xero, or map it to another contact now.",
-          archived_contacts: [{ id: "mc-3000", name: "Exact Three Thousand" }],
-        });
-      }
-      return reply(route, 200, ROWS.find((r) => r.id === id) ?? {});
-    });
-    await page.route("**/api/v1/entity-bill-contacts/xero/", (route) =>
-      route.request().method() === "OPTIONS"
-        ? route.fallback()
-        : reply(route, 200, [{ xero_contact_id: "x-3000", name: "Exact 3000 Holdings" }]),
-    );
-    await page.route("**/api/v1/entity-bill-contacts/mc-3000/xero-link/", (route) => {
-      if (route.request().method() === "OPTIONS") return route.fallback();
-      held = false;
-      return reply(route, 200, {
-        message: "Exact Three Thousand now uses Exact 3000 Holdings in Xero.",
-        contact_id: "mc-3000",
-      });
+      const row = ROWS.find((r) => r.id === id) ?? {};
+      return reply(
+        route,
+        200,
+        id === "b-3000"
+          ? { ...row, restored_contacts: [{ id: "mc-3000", name: "Exact Three Thousand" }] }
+          : row,
+      );
     });
     await handoff(page, creds(), pagesOf(creds()).list);
     await expect(page.getByRole("searchbox")).toBeVisible();
@@ -445,25 +429,12 @@ for (const width of [360, 1024, 1440]) {
       .click();
     await page.getByRole("menuitem", { name: "Publish" }).click();
 
-    const form = page.getByRole("dialog", { name: "A contact is archived in Xero" });
-    await expect(form).toBeVisible();
-    await expect(form).toContainText(
-      "Exact Three Thousand is archived in Xero. Restore it in Xero, or map it to another contact now.",
-    );
+    await expect(page.getByText("Restored Exact Three Thousand to publish.")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: /archived in Xero/ })).toHaveCount(0);
     expect([...published].sort()).toEqual(["b-300", "b-3000"]);
     await expectNoSideScroll(page, width);
     if (process.env.E2E_SHOTS) {
-      await page.screenshot({ path: `${process.env.E2E_SHOTS}/bulk_archived_${width}.png` });
+      await page.screenshot({ path: `${process.env.E2E_SHOTS}/bulk_restored_${width}.png` });
     }
-
-    await form.getByRole("combobox", { name: "Map Exact Three Thousand to" }).click();
-    await page.getByRole("option", { name: "Exact 3000 Holdings" }).click();
-    const go = form.getByRole("button", { name: "Map and publish" });
-    expect((await go.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-    await go.click();
-
-    await expect(form).toBeHidden();
-    await expect.poll(() => published.filter((id) => id === "b-3000").length).toBe(2);
-    expect(published.filter((id) => id === "b-300")).toHaveLength(1);
   });
 }

@@ -13,12 +13,12 @@ import { bill, billListItem } from "@/lib/__fixtures__/bills";
 import { tokenExpiringIn, unsignedToken } from "@/lib/__fixtures__/tokens";
 import {
   ApiError,
-  archivedContactsOf,
   createBill,
   deleteBillAttachment,
   fetchBills,
   fetchEntityCurrency,
   publishBill,
+  restoredSentence,
   uploadBillAttachments,
   uploadPaymentAttachment,
 } from "@/lib/api";
@@ -324,26 +324,35 @@ describe("the session before the request", () => {
   });
 });
 
-describe("a publish refused over contacts archived in Xero (C4, 2026-11-19)", () => {
-  it("keeps the whole answer on the error, so the archived contacts can be read", async () => {
-    const body = {
-      detail: "Kee Wah is archived in Xero. Restore it in Xero, or map it to another contact now.",
-      archived_contacts: [{ id: "mc-1", name: "Kee Wah" }],
-    };
-    fetchMock.mockResolvedValueOnce(answer(409, body));
+describe("a publish that restored an archived supplier first (the owner, 2026-12-02)", () => {
+  it("hands back the restored suppliers with the bill", async () => {
+    fetchMock.mockResolvedValueOnce(
+      answer(200, { ...bill({ id: "b-1" }), restored_contacts: [{ id: "mc-1", name: "Kee Wah" }] }),
+    );
 
-    const err = await publishBill("b-1").catch((e: unknown) => e);
+    const published = await publishBill("b-1");
 
-    expect(err).toBeInstanceOf(ApiError);
-    expect((err as ApiError).message).toBe(body.detail);
-    expect(archivedContactsOf(err)).toEqual([{ id: "mc-1", name: "Kee Wah" }]);
+    expect(published.restored_contacts).toEqual([{ id: "mc-1", name: "Kee Wah" }]);
+    expect(restoredSentence(published.restored_contacts)).toBe("Restored Kee Wah to publish.");
   });
 
-  it("finds none in any other refusal", async () => {
-    fetchMock.mockResolvedValueOnce(answer(409, { detail: "Someone else changed that first." }));
+  it("names each supplier once, and says nothing when none was restored", () => {
+    expect(restoredSentence(undefined)).toBeNull();
+    expect(restoredSentence([])).toBeNull();
+    expect(
+      restoredSentence([
+        { id: "a", name: "Kee Wah" },
+        { id: "b", name: "Sam's Fish" },
+        { id: "c", name: "Wing On" },
+      ]),
+    ).toBe("Restored Kee Wah, Sam's Fish and Wing On to publish.");
+  });
+
+  it("shows any refusal as its own sentence", async () => {
+    const detail = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
+    fetchMock.mockResolvedValueOnce(answer(409, { detail }));
     const err = await publishBill("b-1").catch((e: unknown) => e);
-    expect(archivedContactsOf(err)).toBeNull();
-    expect(archivedContactsOf(new ApiError(422, "x", "x", { archived_contacts: [] }))).toBeNull();
-    expect(archivedContactsOf(new Error("x"))).toBeNull();
+    expect(err).toBeInstanceOf(ApiError);
+    expect((err as ApiError).message).toBe(detail);
   });
 });

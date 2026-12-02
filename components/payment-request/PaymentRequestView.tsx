@@ -17,7 +17,6 @@ import {
 import { PaymentRequestPagination, PAGE_SIZE_OPTIONS } from "./PaymentRequestPagination";
 import { PaymentRequestTotalsBanner } from "./PaymentRequestTotalsBanner";
 import { billsCsvRange } from "./BillCsvDownload";
-import { ArchivedContactsDialog } from "./ArchivedContactsDialog";
 import { BulkDeleteConfirmModal } from "./BulkDeleteConfirmModal";
 import { RecordPaymentModal } from "./RecordPaymentModal";
 import { RowDeleteConfirmModal } from "./RowDeleteConfirmModal";
@@ -28,6 +27,7 @@ import {
   fetchBill,
   fetchBills,
   ApiError,
+  restoredSentence,
   returnBill,
   type BillAttachment,
   type BillListItem,
@@ -44,7 +44,7 @@ import {
   isoDateInTimeZone,
 } from "@/lib/dateDisplayFormat";
 import { getAuth } from "@/lib/auth";
-import { failedSummary, publishEach, type BulkPublishResult } from "@/lib/bulkPublish";
+import { failedSummary, publishEach } from "@/lib/bulkPublish";
 import { compareRows, type SortKey } from "@/lib/paymentRequestRowSort";
 import { rowMatchesSearch, type SearchMode } from "@/lib/paymentRequestSearch";
 import { useUserRole } from "@/lib/useUserRole";
@@ -208,8 +208,6 @@ export function PaymentRequestView({ easyView }: PaymentRequestViewProps) {
   >([]);
   const [easyViewInvoiceLoading, setEasyViewInvoiceLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
-  /** Bills a publish held back over contacts Xero archived (C4): map them, then publish these again. */
-  const [heldBack, setHeldBack] = useState<BulkPublishResult["archived"] | null>(null);
   const [bulkDeleteModalOpen, setBulkDeleteModalOpen] = useState(false);
   const [bulkDeletePending, setBulkDeletePending] = useState(false);
   const [easyViewBankSlipRowId, setEasyViewBankSlipRowId] = useState<string | null>(null);
@@ -809,23 +807,22 @@ export function PaymentRequestView({ easyView }: PaymentRequestViewProps) {
   }, [activeSelectedIds, loadBills, removeBillsLocally, showToast]);
 
   /**
-   * Publish from the list - Bulk Actions, a row's Publish or Republish (owner's decisions C4,
-   * 2026-11-19). Every bill is sent and every answer waited for (`publishEach`), then the list is
-   * read again, so bills that went are shown as published even when others were refused. Bills
-   * held back over contacts Xero archived open the same form a single bill does (each contact
-   * once); once mapped, only those bills are published again. Any other refusal is one toast.
-   * Returns the bills that did not go.
+   * Publish from the list - Bulk Actions, a row's Publish or Republish. Every bill is sent and every
+   * answer waited for (`publishEach`), then the list is read again, so bills that went are shown as
+   * published even when others were refused. Suppliers the publishes restored first (the owner,
+   * 2026-12-02) are named in one toast; the refusals in another. Returns the bills that did not go.
    */
   const publishBills = useCallback(
     async (ids: string[]): Promise<string[]> => {
       const result = await publishEach(ids);
       await loadBills();
+      const restored = restoredSentence(result.restored);
+      if (restored) showToast(restored, "info");
       const refused = result.failed;
       if (refused.length) {
         showToast(ids.length === 1 ? refused[0].message : (failedSummary(refused) ?? ""), "error");
       }
-      if (result.archived.billIds.length) setHeldBack(result.archived);
-      return [...result.archived.billIds, ...refused.map((f) => f.id)];
+      return refused.map((f) => f.id);
     },
     [loadBills, showToast],
   );
@@ -1066,25 +1063,6 @@ export function PaymentRequestView({ easyView }: PaymentRequestViewProps) {
           </>
         )}
       </main>
-      {heldBack ? (
-        <ArchivedContactsDialog
-          contacts={heldBack.contacts}
-          onCancel={() => setHeldBack(null)}
-          onMapped={() => {
-            const ids = heldBack.billIds;
-            setHeldBack(null);
-            void publishBills(ids).then((notSent) =>
-              setSelectedIds((picked) => {
-                const next = new Set(picked);
-                ids.forEach((id) => {
-                  if (!notSent.includes(id)) next.delete(id);
-                });
-                return next;
-              }),
-            );
-          }}
-        />
-      ) : null}
       <BulkDeleteConfirmModal
         open={bulkDeleteModalOpen}
         selectedCount={activeSelectedIds.length}

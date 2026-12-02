@@ -321,32 +321,24 @@ is fresh.
 Return / un-return / void go through the same action bar with the backend's transitions;
 `lib/billStatusRollback.ts` keeps the optimistic status honest when a call fails.
 
-**A contact archived in Xero** (owner's decisions C4, 2026-11-19). A contact Xero merged is
-followed by the API to the contact Xero kept, with no question. One Xero archived without a merge
-refuses the publish (409 with `archived_contacts`; nothing was sent; `ApiError.body` carries the
-answer, `archivedContactsOf` in `lib/api.ts` reads it). On a single request (the detail page and
-Easy View's settled request) a form dialog opens instead of the toast
-(`components/payment-request/ArchivedContactsDialog.tsx`, Upload Attachment's frame: a full-width
-sheet on a phone, a 520px card from 640px; Escape and the backdrop close it): "A contact is
-archived in Xero" ("Some contacts..." for several), per contact the doc's sentence "<Name> is
-archived in Xero. Restore it in Xero, or map it to another contact now." and a searchable "Map
-<Name> to" picker (`ThemedSelect`) of the company's active Xero contacts
-(`GET /entity-bill-contacts/xero/`, read once on open), then "Or restore it in Xero, then publish
-again.". **Go back** changes nothing; **Map and publish** stays greyed, its reason beside it,
-until every contact has a pick, then sends `POST /entity-bill-contacts/<id>/xero-link/` for each,
-toasts each answer's sentence and publishes again. A refused mapping shows its sentence in the
-dialog, which stays open; a contact already mapped is not sent twice. **The list** (Bulk Actions'
+**An archived supplier at publish** (the owner, 2026-12-02 - replaces the decisions doc's C4
+question and its "Map and publish" form). The API restores the bill's supplier before sending:
+archived in Minty it is active again, archived in Xero it is set ACTIVE there, and one Xero merged
+follows the contact Xero kept - nothing is asked. The publish answer carries `restored_contacts`
+(`PublishedBill` in `lib/api.ts`), and the page says so in an info toast, each supplier once
+(`restoredSentence`: "Restored Kee Wah to publish."; several: "Restored A, B and C to publish.").
+A refusal - another active supplier has the archived one's name, or Xero keeps it archived - is a
+409 with the API's sentence, shown as the usual error toast. **The list** (Bulk Actions'
 Publish, a row's Publish and Republish; 2026-11-19) goes through `PaymentRequestView`'s
 `publishBills` and `lib/bulkPublish.ts`'s `publishEach`: every bill is sent and every answer waited
-for (one refusal no longer hides what the others did), then the list is read again. Bills held back
-over archived contacts open the same dialog, each contact once however many bills share it, and
-once mapped only those bills are published again; any other refusal is one error toast
+for (one refusal no longer hides what the others did), then the list is read again. The suppliers
+the publishes restored are one info toast (`result.restored`); the refusals are one error toast
 (`failedSummary`: "2 payment requests weren't published." and each distinct sentence once; a single
 row's own sentence; a Xero sign-in refusal reads as the reconnect sentence). After a bulk publish the
 bills that went leave the selection and the ones that did not stay picked. Rows are picked at every
 width (2026-11-19, the owner's mobile-first rule): the card list below 1024px has each card's
 checkbox in a 44px tap target, and on a phone the toolbar puts search on its own line with Filter,
-Download CSV and Bulk Actions on the next (one line from 640px). Minty never restores anything in the customer's Xero.
+Download CSV and Bulk Actions on the next (one line from 640px).
 
 ## Auto-saved drafts (owner's decisions doc L1, 2026-11-20)
 

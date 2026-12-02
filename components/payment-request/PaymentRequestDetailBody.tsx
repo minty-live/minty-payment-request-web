@@ -12,7 +12,6 @@ import { billDraftBasis, currentDraftScope } from "@/lib/draftScope";
 import { LeaveDialog } from "@/features/subscription/components/InterruptedDialogs";
 import {
   ApiError,
-  archivedContactsOf,
   deleteBill,
   deleteBillAttachment,
   fetchBill,
@@ -23,10 +22,10 @@ import {
   isDuplicateBillReferenceError,
   isXeroAuthError,
   publishBill,
+  restoredSentence,
   returnBill as returnBillApi,
   updateBill,
   XERO_RECONNECT_MESSAGE,
-  type ArchivedContact,
   type BillAttachment,
   type BillDetail,
   type EntityBillContact,
@@ -56,7 +55,6 @@ import {
   uniquifyFileName,
 } from "@/lib/paymentRequestAttachmentStore";
 import { ActivityHistoryAccordion } from "./ActivityHistoryAccordion";
-import { ArchivedContactsDialog } from "./ArchivedContactsDialog";
 import { BillActionBar } from "./BillActionBar";
 import { BillDraftSubmitButton } from "./BillDraftSubmitButton";
 import {
@@ -322,8 +320,6 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
     useState<DetailSubmitFieldErrors | null>(null);
 
   const [isPublishing, setIsPublishing] = useState(false);
-  /** A publish refused over contacts Xero archived (C4): map them, then publish again. */
-  const [archivedContacts, setArchivedContacts] = useState<ArchivedContact[] | null>(null);
   const [isReturning, setIsReturning] = useState(false);
   const [recordPaymentOpen, setRecordPaymentOpen] = useState(false);
   const [recordPaymentReadOnly, setRecordPaymentReadOnly] = useState(false);
@@ -1262,12 +1258,9 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
       setBill(updated);
       onBillUpdated?.();
       bumpAudit();
+      const restored = restoredSentence(updated.restored_contacts);
+      if (restored) showToast(restored, "info");
     } catch (e) {
-      const archived = archivedContactsOf(e);
-      if (archived) {
-        setArchivedContacts(archived);
-        return;
-      }
       showToast(
         isXeroAuthError(e)
           ? XERO_RECONNECT_MESSAGE
@@ -1851,16 +1844,6 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
           setRecordPaymentOpen(true);
         }}
       />
-      {archivedContacts ? (
-        <ArchivedContactsDialog
-          contacts={archivedContacts}
-          onCancel={() => setArchivedContacts(null)}
-          onMapped={() => {
-            setArchivedContacts(null);
-            void handlePublishToXero();
-          }}
-        />
-      ) : null}
     </>
   );
 }
