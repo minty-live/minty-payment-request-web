@@ -448,7 +448,8 @@ describe("bulk Publish", () => {
   });
 
   it("a name clash stops only that bill, with the API's sentence", async () => {
-    const clash = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
+    const clash =
+      "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
     serve({
       pages: [[KEE, SAM, LEE]],
       route: (path, init) => {

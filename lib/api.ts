@@ -981,7 +981,8 @@ export type PublishedBill = BillDetail & { restored_contacts?: RestoredContact[]
 export function restoredSentence(contacts: readonly RestoredContact[] | undefined): string | null {
   const names = Array.from(new Set((contacts ?? []).map((c) => c.name)));
   if (names.length === 0) return null;
-  const list = names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
+  const list =
+    names.length === 1 ? names[0] : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
   return `Restored ${list} to publish.`;
 }
 

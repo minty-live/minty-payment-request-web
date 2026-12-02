@@ -36,7 +36,8 @@ export async function publishEach(
     const id = ids[i];
     if (answer.status === "fulfilled") {
       result.published.push(id);
-      const restored = (answer.value as Partial<PublishedBill> | null | undefined)?.restored_contacts ?? [];
+      const restored =
+        (answer.value as Partial<PublishedBill> | null | undefined)?.restored_contacts ?? [];
       for (const contact of restored) {
         if (seen.has(contact.id)) continue;
         seen.add(contact.id);

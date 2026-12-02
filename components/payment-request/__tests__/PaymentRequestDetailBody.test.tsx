@@ -549,7 +549,10 @@ describe("an archived supplier at publish", () => {
   it("names the supplier the publish restored, and asks nothing", async () => {
     const { calls } = serve({
       publish: () =>
-        answer(200, { ...bill({ id: BILL_ID }), restored_contacts: [{ id: "mc-1", name: "Kee Wah" }] }),
+        answer(200, {
+          ...bill({ id: BILL_ID }),
+          restored_contacts: [{ id: "mc-1", name: "Kee Wah" }],
+        }),
     });
     await publish();
 
@@ -562,12 +565,19 @@ describe("an archived supplier at publish", () => {
   it("says nothing extra when nothing was restored", async () => {
     serve({ publish: () => answer(200, bill({ id: BILL_ID })) });
     await publish();
-    await waitFor(() => expect(fetchMock.mock.calls.some(([u, i]) => String(u).endsWith("/publish/") && i?.method === "POST")).toBe(true));
+    await waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([u, i]) => String(u).endsWith("/publish/") && i?.method === "POST",
+        ),
+      ).toBe(true),
+    );
     expect(screen.queryByText(/^Restored /)).toBeNull();
   });
 
   it("a refusal (a name clash, or Xero keeping it archived) toasts the API's sentence", async () => {
-    const clash = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
+    const clash =
+      "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
     serve({ publish: () => answer(409, { detail: clash }) });
     await publish();
 

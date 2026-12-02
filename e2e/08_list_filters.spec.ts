@@ -383,7 +383,9 @@ for (const width of [1280, 1440]) {
 // form): the publish restores it and goes on, and the list names it in a toast - at a phone's width
 // first (the card list picks rows too), then the table.
 for (const width of [360, 1024, 1440]) {
-  test(`bulk Publish restores an archived supplier and says so, at ${width}px`, async ({ page }) => {
+  test(`bulk Publish restores an archived supplier and says so, at ${width}px`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width, height: 900 });
     await stubApi(page, { bills: ROWS });
     const published: string[] = [];

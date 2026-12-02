@@ -349,7 +349,8 @@ describe("a publish that restored an archived supplier first (the owner, 2026-12
   });
 
   it("shows any refusal as its own sentence", async () => {
-    const detail = "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
+    const detail =
+      "Kee Wah is archived and another contact has its name. Merge them in Settings, then publish.";
     fetchMock.mockResolvedValueOnce(answer(409, { detail }));
     const err = await publishBill("b-1").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(ApiError);
