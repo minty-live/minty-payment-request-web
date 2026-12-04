@@ -976,7 +976,7 @@ describe("several invoices in one file - the only refusal", () => {
 });
 
 describe("required fields the read left empty", () => {
-  it("turn red at once with their sentence - no summary, no focus move", async () => {
+  it("turn red at once with their sentence - no focus move", async () => {
     const rest = { ...READ.suggestions, supplier: undefined, account: undefined };
     serve({ extract: () => json(200, { suggestions: rest, reason: null }) });
     show();
@@ -992,7 +992,6 @@ describe("required fields the read left empty", () => {
       within(dialog()).queryByText("The amount is still empty. Add the amount to continue."),
     ).toBeNull();
     expect(byId("pr-contact")).not.toHaveFocus();
-    expect(screen.queryByText(/details need a look/)).toBeNull(); // the summary is a refused Confirm's
   });
 
   it("a read that fills every required field marks nothing", async () => {

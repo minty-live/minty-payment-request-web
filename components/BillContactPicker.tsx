@@ -255,7 +255,9 @@ export function BillContactPicker({
             setCreateError(null);
             setOpen(true);
           }}
-          onFocus={() => setOpen(true)}
+          onFocus={(e) => !e.currentTarget.dataset.quietFocus && setOpen(true)}
+          // a refused Confirm focuses it closed (lib/focusField); a click then opens it
+          onClick={() => setOpen(true)}
           className={`${inputClassBase} ${controlRoundedClassName} ${borderTone}`}
         />
       </div>

@@ -24,6 +24,7 @@ import { ThemedSelect, type ThemedSelectOption } from "@/components/ThemedSelect
 import { RequiredMark } from "@/components/RequiredMark";
 
 import { BillContactPicker } from "@/components/BillContactPicker";
+import { focusField } from "@/lib/focusField";
 import {
   ApiError,
   dedupeEntityBillContactsForPicker,
@@ -50,7 +51,6 @@ import {
   toAmountString,
 } from "@minty/shared/money";
 import { useAmountInput } from "@minty/shared/amountInput";
-import { ErrorSummary } from "@minty/shared/ui";
 import { ConfirmDialog } from "@/components/payment-request/ConfirmDialog";
 import {
   cleared,
@@ -162,7 +162,6 @@ const isReadable = (file: File) =>
 type ValidatedField =
   "billNo" | "amount" | "contact" | "accountCode" | "invoiceDate" | "dueDate" | "attachments";
 
-/** Each validated field's control, in the order the form shows them (the summary's order). */
 /** The suggested fields in the form's order, and each one's input (the warning's Go back goes there). */
 const SUGGESTED_ORDER: readonly InvoiceField[] = [
   "invoiceDate",
@@ -190,7 +189,8 @@ const FIELD_ID: Record<ValidatedField, string> = {
   contact: "pr-contact",
   accountCode: "pr-account",
 };
-const SUMMARY_ORDER = Object.keys(FIELD_ID) as ValidatedField[];
+/** The validated fields in the form's order: a refused Confirm focuses the first one wrong. */
+const FIELD_ORDER = Object.keys(FIELD_ID) as ValidatedField[];
 
 /** A reader field's validation key, so a field the reader fills is never left red. */
 const ERROR_KEY: Record<InvoiceField, ValidatedField | null> = {
@@ -436,12 +436,6 @@ export function PaymentRequestModal({
   // `startRead`, set below once the reader exists
   const startReadRef = useRef<(entry: { id: string; file: File }) => void>(() => undefined);
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<ValidatedField, string>>>({});
-  /** Bumped on each refused Confirm, so the summary takes focus again (@minty/shared/ui ErrorSummary). */
-  const [summaryAttempt, setSummaryAttempt] = useState(0);
-  const summaryItems = SUMMARY_ORDER.filter((key) => fieldErrors[key]).map((key) => ({
-    fieldId: FIELD_ID[key],
-    message: fieldErrors[key] as string,
-  }));
   /** Non-field server message (e.g. other 422 validation). */
   const [formError, setFormError] = useState<string | null>(null);
   const [confirmSubmitting, setConfirmSubmitting] = useState(false);
@@ -608,7 +602,7 @@ export function PaymentRequestModal({
       if (showed) {
         setAiFilled(true);
         // owner, 2026-11-23: a required field the read left empty is red at once, with its
-        // sentence - no summary and no focus move (those are a refused Confirm's)
+        // sentence - and no focus move (that is a refused Confirm's)
         const v = next.values;
         const empty = validatePaymentRequestForm({
           amount: v.amount,
@@ -1086,11 +1080,10 @@ export function PaymentRequestModal({
     });
     if (Object.keys(next).length > 0) {
       setFieldErrors(next);
-      // Two or more: the summary takes focus. One: its field does.
-      setSummaryAttempt((n) => n + 1);
-      const refused = SUMMARY_ORDER.filter((key) => next[key]);
-      if (refused.length === 1)
-        setTimeout(() => document.getElementById(FIELD_ID[refused[0]])?.focus(), 0);
+      // Each problem says so under its field, and focus goes to the first (no summary at the
+      // top: owner, 2026-12-04).
+      const first = FIELD_ORDER.find((key) => next[key]);
+      if (first) setTimeout(() => focusField(FIELD_ID[first]), 0);
       return;
     }
     setFieldErrors({});
@@ -1235,12 +1228,6 @@ export function PaymentRequestModal({
               files={uploadedFiles.map((x) => x.file)}
               onRestore={restoreDraft}
               clearRef={draftClearRef}
-            />
-            {/* a refused Confirm's (a read's red fields never raise it; owner, 2026-11-23) */}
-            <ErrorSummary
-              look="classic"
-              items={summaryAttempt > 0 ? summaryItems : []}
-              attempt={summaryAttempt}
             />
             <div className="min-w-0">
               {previewFile && previewObjectUrl ? (

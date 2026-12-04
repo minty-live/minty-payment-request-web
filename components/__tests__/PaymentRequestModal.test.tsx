@@ -749,37 +749,27 @@ describe("previewing a staged file", () => {
   });
 });
 
-// The rules in CLAUDE.md: two or more problems on a refused Confirm show a summary at the top that
-// takes focus and links to each field; one problem moves focus to that field; a required field's
-// label also says "(required)" to a screen reader; Save as Draft is never blocked (2026-11-04).
-describe("the error summary", () => {
-  it("two or more problems: a summary at the top takes focus and links to each field", async () => {
+// A refused Confirm says each problem under its field and moves focus to the first one. No summary
+// at the top (owner, 2026-12-04: it repeated the lines under the fields). A required field's label
+// also says "(required)" to a screen reader; Save as Draft is never blocked (2026-11-04).
+describe("a refused Confirm", () => {
+  it("two or more problems: each says so under its field, no summary, focus on the first", async () => {
     serve();
     show();
 
     await userEvent.click(confirm());
 
-    const box = await waitFor(() => {
-      const found = within(dialog())
-        .getAllByRole("alert")
-        .find((el) => /details need a look/.test(el.textContent ?? ""));
-      expect(found).toBeDefined();
-      return found!;
-    });
-    expect(box).toHaveFocus();
-    expect(box).toHaveClass("bg-status-danger-bg");
-    const links = within(box)
-      .getAllByRole("link")
-      .map((a) => a.textContent);
-    expect(links).toEqual([
+    for (const message of [
       "The invoice is still missing. Attach at least one file to continue.",
       "The due date is still empty. Add the due date to continue.",
       "The amount is still empty. Add the amount to continue.",
       "The supplier is still empty. Choose a supplier to continue.",
       "The account is still empty. Choose an account to continue.",
-    ]);
-    await userEvent.click(within(box).getByRole("link", { name: /amount is still empty/ }));
-    expect(document.getElementById("pr-amount")).toHaveFocus();
+    ])
+      expect(await within(dialog()).findByText(message, { selector: "p" })).toBeInTheDocument();
+    expect(within(dialog()).queryByText(/details need a look/)).toBeNull();
+    expect(within(dialog()).queryByRole("link")).toBeNull();
+    await waitFor(() => expect(document.getElementById("pr-attachments")).toHaveFocus());
   });
 
   it("one problem: no summary, and focus goes to that field", async () => {
@@ -800,6 +790,30 @@ describe("the error summary", () => {
     ).toBeInTheDocument();
     expect(within(dialog()).queryByText(/details need a look/)).toBeNull();
     await waitFor(() => expect(document.getElementById("pr-contact")).toHaveFocus());
+    // focused but closed: an open list would cover the lines below it
+    expect(document.getElementById("pr-contact")).toHaveAttribute("aria-expanded", "false");
+  });
+
+  it("the supplier first: its list stays closed, so the account's line still shows", async () => {
+    serve();
+    show();
+    const due = document.getElementById("pr-due-date") as HTMLInputElement;
+    fireEvent.change(due, { target: { value: "2026-12-01" } });
+    await userEvent.type(within(dialog()).getByPlaceholderText("0.00"), "120");
+    await attach(file("receipt.png", "image/png"));
+    await userEvent.click(confirm());
+
+    await waitFor(() => expect(document.getElementById("pr-contact")).toHaveFocus());
+    expect(document.getElementById("pr-contact")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(
+      within(dialog()).getByText("The account is still empty. Choose an account to continue.", {
+        selector: "p",
+      }),
+    ).toBeVisible();
+    // a click still opens it
+    await userEvent.click(document.getElementById("pr-contact")!);
+    expect(document.getElementById("pr-contact")).toHaveAttribute("aria-expanded", "true");
   });
 
   it("a required field's label says so to a screen reader, and its control is aria-required", () => {

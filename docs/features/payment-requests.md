@@ -98,9 +98,9 @@ re-publish of bills that already hold one — so narrowing it is a separate deci
 **Refusals (2026-11-04).** Messages follow Part 11 (the issue, then the action), one wording for
 the new-bill dialog, the bill and draft edit forms and the upload dialogs (`lib/formMessages.ts`),
 e.g. "The amount is still empty. Add the amount to continue.", "scan.pdf is over 10 MB. Choose a
-file up to 10 MB.". A refused Confirm with two or more problems shows `@minty/shared/ui`'s
-`ErrorSummary` (`look="classic"`) at the top of the form: it takes focus and links to each field,
-in the form's order. One problem moves focus to its field. A required field's label carries a
+file up to 10 MB.". A refused Confirm says each problem under its field and moves focus to the
+first one, in the form's order. There is no summary at the top (owner, 2026-12-04: it repeated
+the lines under the fields; onboarding dropped its copy the same day). A required field's label carries a
 screen-reader-only "(required)" beside the red `*` (`components/RequiredMark.tsx`). Save as Draft
 is never blocked.
 
@@ -158,8 +158,7 @@ first ("Check the suggestions?" - Go back to the first such field, or Confirm an
 is not asked twice). Save as Draft never asks. **Required fields a read left
 empty** (owner, 2026-11-23): after a read that filled anything, the supplier, account, amount and
 the two dates still empty turn red at once with their own sentences (`lib/formMessages.ts`) - with
-no error summary and no focus move, which stay a refused Confirm's (`ErrorSummary` shows only once
-Confirm has been refused).
+no focus move, which stays a refused Confirm's.
 **A wrong or poor invoice is warned about, never refused** (the user, 2026-11-24): every photo
 attached (picked or restored) gets the free photo check (`photoQuality`, no AI), and a finding is
 said under the upload by file name - "receipt.jpg looks blurry. Check that it can be read, or take
