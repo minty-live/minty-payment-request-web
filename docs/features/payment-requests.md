@@ -56,7 +56,7 @@ this page is what the person sees and where each piece of the screen lives.
 
 ## Colours (owner, 2026-11-18)
 
-Colours: @minty/shared colors.css roles only (owner 2026-11-18); one bill-status map in lib/billStatusDisplay.ts; no raw hex — **tests**/no_raw_colours.test.ts. Tones: Draft and Voided Neutral, Payment Requested Info, Paid Success, Partially Paid and Returned Warning, Payment failed and Upload failed Danger. Amounts are plain text, never coloured by status. Kept on purpose (allow-listed in the test): `app/landing` (its Minty Action hexes), ConfirmDialog's orange `#ea9713` (waits for the owner), the full-screen viewer's dark chrome (`bg-black/90` and white on it).
+Colours: @minty/shared colors.css roles only (owner 2026-11-18); Dark follows the device from launch (owner 2026-12-04) - no app dark block, no `[color-scheme:light]` (native date pickers follow the page), the always-visible scrollbar on `scrollbar-*` roles; one bill-status map in lib/billStatusDisplay.ts; no raw hex — **tests**/no_raw_colours.test.ts. Tones: Draft and Voided Neutral, Payment Requested Info, Paid Success, Partially Paid and Returned Warning, Payment failed and Upload failed Danger. Amounts are plain text, never coloured by status. Kept on purpose (allow-listed in the test): `app/landing` (its Minty Action hexes), ConfirmDialog's orange `#ea9713` (waits for the owner), the full-screen viewer's dark chrome (`bg-black/90` and white on it).
 
 ## Question dialogs (owner, 2026-11-17)
 

@@ -79,7 +79,6 @@ export function DateTextField({
         disabled={disabled}
         onChange={(e) => onChange(e.target.value)}
         className="absolute inset-0 w-full h-full opacity-0 text-transparent cursor-pointer bg-transparent outline-none border-none z-[2]"
-        style={{ colorScheme: "light" }}
       />
       {/* Formatted "dd mmm yyyy" display overlaid on top. pointer-events: none lets
           taps fall through to the native input behind it. */}

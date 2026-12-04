@@ -512,7 +512,7 @@ export function RecordPaymentModal({
   const isEasyInline = presentation === "easyInline";
 
   const paymentDateTextClass =
-    "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border border-border-input bg-surface-card py-0 pl-3 pr-11 text-base text-text-primary placeholder:text-text-secondary focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-border-focus/25 [color-scheme:light] sm:min-h-11 sm:text-sm";
+    "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border border-border-input bg-surface-card py-0 pl-3 pr-11 text-base text-text-primary placeholder:text-text-secondary focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-border-focus/25 sm:min-h-11 sm:text-sm";
   /** Light grey fill, full `border-gray-300`, primary icon — shared by modal, inline, and easy-inline. */
   const paymentDateCalendarBtnClass =
     "absolute right-0 top-0 z-[3] box-border flex h-11 min-h-[44px] w-11 min-w-[44px] cursor-pointer items-center justify-center rounded-r-2xl border border-border-input bg-surface-sunk text-text-secondary transition-colors hover:bg-border-default focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:min-h-11";

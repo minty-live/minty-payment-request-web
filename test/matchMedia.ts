@@ -19,6 +19,12 @@ export function setReducedMotion(on: boolean): void {
   reducedMotion = on;
 }
 
+/** `(prefers-color-scheme: dark)`: a Light device unless a test says `setDarkDevice(true)`. */
+let darkDevice = false;
+export function setDarkDevice(on: boolean): void {
+  darkDevice = on;
+}
+
 /**
  * Install a `matchMedia` that answers `(max-width: Npx)` and `(min-width: Npx)` against
  * `width`. Returns the width it installed, so a test can assert what it asked for.
@@ -30,6 +36,8 @@ export function setViewportMatches(width: number): number {
     const min = /\(\s*min-width:\s*(\d+(?:\.\d+)?)px\s*\)/.exec(query);
     if (min) return width >= Number(min[1]);
     if (/\(\s*prefers-reduced-motion:\s*reduce\s*\)/.test(query)) return reducedMotion;
+    // Dark follows the device (owner, 2026-12-04): a Light device unless a test says otherwise
+    if (/\(\s*prefers-color-scheme:\s*dark\s*\)/.test(query)) return darkDevice;
     // An unrecognised query is not quietly answered "no": a test asking something this stub
     // cannot evaluate should see it, not read a false as a layout decision.
     throw new Error(`test/matchMedia.ts cannot evaluate ${JSON.stringify(query)}`);

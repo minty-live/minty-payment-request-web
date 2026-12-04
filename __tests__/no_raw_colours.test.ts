@@ -15,12 +15,7 @@ const ROOT = process.cwd();
 const DIRS = ["app", "components", "features", "lib"];
 
 /** file (posix, from the repo root) -> what is allowed there, and why. */
-const ALLOWED: Record<string, { pattern: RegExp; why: string }> = {
-  "components/payment-request/AttachmentFullScreenViewer.tsx": {
-    pattern: /^(?:[a-z-]+:)*(?:bg|text|outline|ring|border)-(?:black|white)(?:\/\d+)?$/,
-    why: "the full-screen viewer draws on its own near-black backdrop (bg-black/90), not a page",
-  },
-};
+const ALLOWED: Record<string, { pattern: RegExp; why: string }> = {};
 
 const PALETTE =
   "gray|red|amber|rose|sky|orange|stone|emerald|green|blue|yellow|slate|zinc|neutral|teal|cyan|indigo|purple|pink|lime|violet|fuchsia|black|white";
@@ -31,6 +26,11 @@ const RAW = new RegExp(
     String.raw`(?<![\w-])(?:[a-z-]+:)*(?:${UTIL})-\[#[0-9a-fA-F]{3,8}\](?:\/\d+)?`,
     String.raw`#[0-9a-fA-F]{3,8}\b`,
     String.raw`(?<![\w-])(?:[a-z-]+:)*(?:${UTIL})-(?:${PALETTE})(?:-\d{2,3})?(?:\/\d+)?\b`,
+    // Dark follows the device from launch (owner, 2026-12-04): a control forced Light draws a
+    // white date picker on a dark page
+    String.raw`\[color-scheme:light\]|colorScheme:\s*["']light["']`,
+    // white or black as a CSS keyword in an inline style or an SVG attribute
+    String.raw`(?:\(|,\s*)(?:white|black)\b|\b(?:white|black)\s+\d+%|(?:fill|stroke)="(?:white|black)"`,
     // the pre-Part 13 aliases (`--primary` grey, `--secondary` brand teal used as a fill)
     String.raw`(?<![\w-])(?:[a-z-]+:)*(?:${UTIL})-(?:primary|secondary|teal-strong|accent)(?:\/\d+)?(?![\w-])`,
   ].join("|"),
@@ -66,6 +66,9 @@ describe("the guard itself", () => {
     'className="bg-white text-black"',
     'className="border-t-[#54D3DA]"',
     "const TEAL = '#54d3da';",
+    'className="[color-scheme:light]"',
+    'style={{ colorScheme: "light" }}',
+    '<path fill="white" />',
   ])("catches %s", (sample) => {
     expect(sample.match(RAW)).not.toBeNull();
   });
@@ -76,6 +79,7 @@ describe("the guard itself", () => {
     'className="bg-status-info-bg text-status-info-ink"',
     'className="focus-visible:outline-border-focus"',
     'className="bg-surface-card border-border-input"',
+    'className="whitespace-nowrap"',
   ])("lets the role %s through", (sample) => {
     expect(sample.match(RAW)).toBeNull();
   });
@@ -99,5 +103,13 @@ describe("Part 13 V-01: no raw colours in the source", () => {
       offences,
       `raw colours (use a role from @minty/shared/colors.css):\n${offences.join("\n")}`,
     ).toEqual([]);
+  });
+
+  it("leaves Dark to @minty/shared: globals.css has no dark block and no raw primitive (owner, 2026-12-04)", () => {
+    // the starter template's block darkened the page behind light cards - half-dark - and a
+    // `--minty-*` primitive is the same in both themes, so the scrollbar stayed light
+    const css = stripComments(readFileSync(join(ROOT, "app/globals.css"), "utf8"));
+    expect(css).not.toMatch(/prefers-color-scheme/);
+    expect(css.match(/var\(--minty-[a-z0-9-]+\)/g) ?? []).toEqual([]);
   });
 });

@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
+import { ThemeScript } from "@minty/shared/theme";
 import { SessionExpiredHost } from "@minty/shared/ui";
 import "./globals.css";
 import { ModuleOffDialog } from "@/components/ModuleOffDialog";
@@ -35,7 +36,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={inter.variable}>
+    <html lang="en" className={inter.variable} suppressHydrationWarning>
+      {/* The theme - Auto (the device), Light or Dark, from the sidebar's button - drawn before the
+          first paint so Dark never flashes white (@minty/shared/theme). */}
+      <head>
+        <ThemeScript />
+      </head>
       <body className="m-0 min-w-0 overflow-x-clip antialiased">
         <ToastProvider>
           {/* The sidebar - menu + My Profile, copied from minty-web (components/ui/Sidebar.tsx):

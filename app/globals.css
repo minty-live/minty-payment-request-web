@@ -23,13 +23,6 @@
   --foreground: var(--color-text-primary);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
 html {
   background: var(--background);
   width: 100%;
@@ -112,21 +105,21 @@ input[type="date"].pr-date-input::-moz-calendar-picker-indicator {
 /* Scroll areas: make track + thumb visible (overlay scrollbars are often invisible until drag). */
 .visible-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: var(--minty-neutral-300) var(--minty-neutral-50);
+  scrollbar-color: var(--color-scrollbar-thumb) var(--color-scrollbar-track);
 }
 .visible-scrollbar::-webkit-scrollbar {
   width: 10px;
   height: 10px;
 }
 .visible-scrollbar::-webkit-scrollbar-track {
-  background: var(--minty-neutral-50);
+  background: var(--color-scrollbar-track);
   border-radius: 9999px;
 }
 .visible-scrollbar::-webkit-scrollbar-thumb {
-  background: var(--minty-neutral-300);
+  background: var(--color-scrollbar-thumb);
   border-radius: 9999px;
-  border: 2px solid var(--minty-neutral-50);
+  border: 2px solid var(--color-scrollbar-track);
 }
 .visible-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: var(--minty-neutral-400);
+  background: var(--color-scrollbar-thumb-hover);
 }

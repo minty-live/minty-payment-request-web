@@ -1473,7 +1473,7 @@ export function PaymentRequestModal({
                     invalid={!!fieldErrors.invoiceDate}
                     calendarAriaLabel="Open calendar for invoice date"
                     textInputClassName={
-                      "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border bg-surface-card py-0 pl-3 pr-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 [color-scheme:light] sm:min-h-11 sm:text-sm " +
+                      "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border bg-surface-card py-0 pl-3 pr-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 sm:min-h-11 sm:text-sm " +
                       (fieldErrors.invoiceDate
                         ? "border-action-danger focus:border-action-danger focus:ring-action-danger/20"
                         : "border-border-input focus:border-border-focus focus:ring-border-focus/25") +
@@ -1504,7 +1504,7 @@ export function PaymentRequestModal({
                     invalid={!!fieldErrors.dueDate}
                     calendarAriaLabel="Open calendar for due date"
                     textInputClassName={
-                      "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border bg-surface-card py-0 pl-3 pr-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 [color-scheme:light] sm:min-h-11 sm:text-sm " +
+                      "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border bg-surface-card py-0 pl-3 pr-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 sm:min-h-11 sm:text-sm " +
                       (fieldErrors.dueDate
                         ? "border-action-danger focus:border-action-danger focus:ring-action-danger/20"
                         : "border-border-input focus:border-border-focus focus:ring-border-focus/25") +
