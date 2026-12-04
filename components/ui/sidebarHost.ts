@@ -165,6 +165,8 @@ const SESSION_ENDED = "Your session has ended. Signing you back in…";
 export type HubRequest = {
   method?: "GET" | "PATCH" | "POST";
   json?: unknown;
+  /** A multipart body (Talk to Minty's files); the browser writes its Content-Type and boundary. */
+  form?: FormData;
   query?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
   /**
@@ -206,7 +208,7 @@ function sentence(body: unknown): string | null {
 /** No refresh and no retry (Phase 9): a 401 - the token ran out, or the Minty sign-in behind it
  * ended - hands the person over again on the same page, unless the caller only decorates. */
 async function bearerJson<T>(base: string, path: string, init: HubRequest): Promise<T> {
-  const { method = "GET", json, query, signal, onUnauthorized = "reauth" } = init;
+  const { method = "GET", json, form, query, signal, onUnauthorized = "reauth" } = init;
   const token = getAuth()?.token;
   if (!token) {
     if (onUnauthorized === "reauth") redirectToLogin();
@@ -221,7 +223,7 @@ async function bearerJson<T>(base: string, path: string, init: HubRequest): Prom
   const res = await fetch(`${base}${withQuery(path, query)}`, {
     method,
     headers,
-    body: json === undefined ? undefined : JSON.stringify(json),
+    body: form ?? (json === undefined ? undefined : JSON.stringify(json)),
     signal,
   });
 

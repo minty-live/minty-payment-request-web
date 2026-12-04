@@ -118,7 +118,8 @@ logs nobody out.
 
 The cat at the bottom right of every signed-in page (owner, 2026-11-05):
 `components/ui/ContactLauncher.tsx`, mounted beside the scroll root in `app/layout.tsx`. Its
-pop-up's "Talk to Minty" opens a scripted chat (topic, message, Send) that posts to Flask's
-`POST /api/me/contact` through `mintyFetch`; Flask mails `CONTACT_EMAIL` with the person as
-Reply-To. Tested in `components/ui/__tests__/ContactLauncher.test.tsx`; `/contact/minty-cat.webp`
+pop-up's "Talk to Minty" opens a scripted chat (topic, message, Send) that posts to accounts-api's
+`POST /api/me/contact` through `mintyFetch` - a multipart form (`contactFormData`, `form:`) since
+`@minty/shared` v0.49, carrying up to 5 attached files (user, 2026-12-04) - which mails
+`CONTACT_EMAIL` with the person as Reply-To. Tested in `components/ui/__tests__/ContactLauncher.test.tsx`; `/contact/minty-cat.webp`
 is in `public/` (`packagedAssets.test.ts`).

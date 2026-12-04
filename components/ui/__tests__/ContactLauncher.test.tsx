@@ -87,7 +87,10 @@ describe("ContactLauncher", () => {
     expect(String(url)).toBe(`${MINTY_MODULE_URL.replace(/\/+$/, "")}/api/me/contact`);
     expect(init?.method).toBe("POST");
     expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
-    expect(JSON.parse(String(init?.body))).toEqual({
+    // a form since @minty/shared v0.49 (it can carry files): the browser writes its Content-Type
+    expect(new Headers(init?.headers).get("Content-Type")).toBeNull();
+    expect(init?.body).toBeInstanceOf(FormData);
+    expect(Object.fromEntries(init?.body as FormData)).toEqual({
       name: "Olive Vine",
       email: "olive@test.com",
       company: "Olive Tree Cafe",
