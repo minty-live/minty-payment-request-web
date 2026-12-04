@@ -1,10 +1,10 @@
-// The module gate (components/ModuleGate.tsx): Minty's own refusal page, rendered on this side
-// so being turned away feels like one product whichever half you were standing in.
+// The module gate (components/ModuleGate.tsx).
 //
 // Two separate questions, and the file keeps them apart on purpose: WHETHER to refuse
-// (the entitlement) and WHICH refusal (a member of a company that never bought the module needs
-// "Module not active" and a way to fix it; somebody with no role at all needs "Access Denied",
-// because the subscription page would refuse them too).
+// (the entitlement) and WHICH refusal (a member of a company without the module gets
+// ModuleOffDialog - the refusal Petty Cash shares, owner 2026-12-04, in place of the old "Module not
+// active" page; somebody with no role at all gets "Access Denied", because Module & Subscription
+// would refuse them too).
 //
 // Nothing here asserts the internal `resolved` flag, a null frame, or a render count - the
 // pending useSyncExternalStore refactor changes exactly those.
@@ -12,10 +12,12 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { ModuleGate, ModuleNotActive } from "@/components/ModuleGate";
+import { AccessDenied, ModuleGate } from "@/components/ModuleGate";
+import { ModuleOffDialog } from "@/components/ModuleOffDialog";
 import { unsignedToken } from "@/lib/__fixtures__/tokens";
 import { setAuth } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { _resetModuleOffForTests, moduleOffReason } from "@/lib/moduleOff";
 
 const ENTITY_ID = "360812e1-9f3a-4c21-8e5b-1a2b3c4d5e6f";
 const ENTITY_NAME = "Olive & Vine";
@@ -27,21 +29,26 @@ const answer = (status: number, body: unknown) =>
 
 const gate = () =>
   render(
-    <ModuleGate>
-      <p>The payment requests</p>
-    </ModuleGate>,
+    <>
+      <ModuleGate>
+        <p>The payment requests</p>
+      </ModuleGate>
+      <ModuleOffDialog />
+    </>,
   );
 
 const page = () => screen.queryByText("The payment requests");
-const refusal = (name: "Module not active" | "Access Denied") =>
-  screen.queryByRole("heading", { level: 2, name });
+const refusal = (name: "Access Denied") => screen.queryByRole("heading", { level: 2, name });
 
 beforeEach(() => {
+  _resetModuleOffForTests();
   vi.stubGlobal("fetch", fetchMock);
 });
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  fetchMock.mockReset();
+  _resetModuleOffForTests();
 });
 
 describe("a company that has the module", () => {
@@ -53,7 +60,7 @@ describe("a company that has the module", () => {
 
     expect(page()).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(refusal("Module not active")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Module not active" })).not.toBeInTheDocument();
     expect(refusal("Access Denied")).not.toBeInTheDocument();
   });
 
@@ -65,7 +72,7 @@ describe("a company that has the module", () => {
 
     expect(page()).toBeInTheDocument();
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(refusal("Module not active")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Module not active" })).not.toBeInTheDocument();
   });
 
   it("reveals the page when the database says yes to a token that said no", async () => {
@@ -79,56 +86,64 @@ describe("a company that has the module", () => {
 });
 
 describe("a member of a company without the module", () => {
+  // 2026-12-04 (owner): the "Module not active" page is gone - a member gets ModuleOffDialog,
+  // the one refusal Petty Cash and this app share, once the database has answered.
   beforeEach(() => {
     setAuth(
       unsignedToken({ billing_enabled: false, role: "shop_manager" }),
       ENTITY_ID,
       ENTITY_NAME,
     );
-    fetchMock.mockResolvedValue(answer(200, { billing_enabled: false }));
   });
 
-  it("is told the module is not active, and not shown the page", async () => {
+  it("gets the switched-off dialog, and not the page", async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { billing_enabled: false, billing_off_reason: "module_off" }),
+    );
     gate();
 
-    expect(await waitFor(() => refusal("Module not active"))).toBeInTheDocument();
+    expect(await screen.findByText("Payment Request is switched off")).toBeInTheDocument();
     expect(page()).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Module not active" })).not.toBeInTheDocument();
     expect(refusal("Access Denied")).not.toBeInTheDocument();
   });
 
-  it("is told it was probably switched off or has lapsed", async () => {
+  it("gets the trial-ended dialog when the trial is why", async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { billing_enabled: false, billing_off_reason: "trial_ended" }),
+    );
     gate();
 
-    await waitFor(() => expect(refusal("Module not active")).toBeInTheDocument());
-    expect(screen.getByText(/switched off, or its subscription has lapsed/)).toBeInTheDocument();
+    expect(await screen.findByText("Your free trial has ended")).toBeInTheDocument();
   });
 
-  it("is offered the subscription settings first, and the entity list second", async () => {
+  it("is offered Module & Subscription, and the company list as the way out", async () => {
+    fetchMock.mockResolvedValue(
+      answer(200, { billing_enabled: false, billing_off_reason: "module_off" }),
+    );
     gate();
 
-    const check = await screen.findByRole("link", { name: /Check subscription settings/ });
-    const back = screen.getByRole("link", { name: /Back to Entity List/ });
-
-    // The order is Minty's own: the fixable action, then the way out.
-    expect(check.compareDocumentPosition(back) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const go = await screen.findByRole("link", { name: "Subscribe" });
+    expect(go.getAttribute("href")).toBe(
+      `${env.ACCOUNTS_API_URL}/entity/${ENTITY_ID}/settings/modules`,
+    );
+    expect(screen.getByRole("button", { name: "Company list" })).toBeInTheDocument();
   });
 
-  it("is sent to the subscription page through /enter, so the token buys a Flask session", async () => {
+  it("waits for the database before saying anything - a token that says no is only a hint", async () => {
+    fetchMock.mockReturnValue(new Promise(() => undefined));
     gate();
 
-    const check = await screen.findByRole("link", { name: /Check subscription settings/ });
-    const url = new URL(check.getAttribute("href")!);
-
-    expect(url.origin).toBe(env.ACCOUNTS_API_URL);
-    expect(url.pathname).toBe(`/entity/${ENTITY_ID}/enter`);
-    expect(url.searchParams.get("next")).toBe(`/entity/${ENTITY_ID}/settings/modules`);
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(moduleOffReason()).toBeNull();
+    expect(page()).not.toBeInTheDocument();
   });
 
-  it("is sent to Minty's entity list by the way out", async () => {
+  it("still says it is off when the database cannot be asked", async () => {
+    fetchMock.mockRejectedValue(new TypeError("Failed to fetch"));
     gate();
 
-    const back = await screen.findByRole("link", { name: /Back to Entity List/ });
-    expect(back.getAttribute("href")).toBe(`${env.ACCOUNTS_API_URL}/entity`);
+    expect(await screen.findByText("Payment Request is switched off")).toBeInTheDocument();
   });
 });
 
@@ -143,7 +158,7 @@ describe("somebody with no role on the company at all", () => {
     gate();
 
     expect(await waitFor(() => refusal("Access Denied"))).toBeInTheDocument();
-    expect(refusal("Module not active")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Module not active" })).not.toBeInTheDocument();
   });
 
   it("is offered ONLY the way out - the subscription page would refuse them too", async () => {
@@ -164,65 +179,17 @@ describe("somebody with no role on the company at all", () => {
   });
 });
 
-describe("ModuleNotActive on its own", () => {
-  it("heads the page with the same words as the refusal it shows", () => {
-    setAuth(unsignedToken({ role: "admin" }), ENTITY_ID, ENTITY_NAME);
-    fetchMock.mockResolvedValue(answer(200, {}));
+describe("AccessDenied on its own", () => {
+  it("heads the page Access Denied and offers only the way out", () => {
+    setAuth(unsignedToken({ role: "" }), ENTITY_ID, ENTITY_NAME);
 
-    render(<ModuleNotActive />);
+    render(<AccessDenied />);
 
-    expect(
-      screen.getByRole("heading", { level: 1, name: "Module not active" }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByRole("heading", { level: 2, name: "Module not active" }),
-    ).toBeInTheDocument();
-  });
-
-  it("asks a member with no company in the cookie to ask an admin instead", async () => {
-    render(<ModuleNotActive />);
-
-    expect(await screen.findByText(/Ask an admin for this entity/)).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /Check subscription settings/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("offers no subscription link to someone whose role is not a bill role", async () => {
-    setAuth(unsignedToken({ role: "something_else" }), ENTITY_ID, ENTITY_NAME);
-    fetchMock.mockResolvedValue(answer(200, {}));
-
-    render(<ModuleNotActive />);
-
-    await waitFor(() =>
-      expect(screen.getByText(/Ask an admin for this entity/)).toBeInTheDocument(),
-    );
-    expect(
-      screen.queryByRole("link", { name: /Check subscription settings/ }),
-    ).not.toBeInTheDocument();
-  });
-
-  it("offers it to a cashier - MODULE_VIEW starts there, so any member qualifies", async () => {
-    setAuth(unsignedToken({ role: "cashier" }), ENTITY_ID, ENTITY_NAME);
-    fetchMock.mockResolvedValue(answer(200, {}));
-
-    render(<ModuleNotActive />);
-
-    expect(
-      await screen.findByRole("link", { name: /Check subscription settings/ }),
-    ).toBeInTheDocument();
-  });
-
-  it("says Access Denied in the permission variant, and offers only the way out", () => {
-    setAuth(unsignedToken({ role: "admin" }), ENTITY_ID, ENTITY_NAME);
-    fetchMock.mockResolvedValue(answer(200, {}));
-
-    render(<ModuleNotActive variant="permission" />);
-
+    expect(screen.getByRole("heading", { level: 1, name: "Access Denied" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 2, name: "Access Denied" })).toBeInTheDocument();
-    expect(
-      screen.queryByRole("link", { name: /Check subscription settings/ }),
-    ).not.toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /Back to Entity List/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Back to Entity List/ })).toHaveAttribute(
+      "href",
+      `${env.ACCOUNTS_API_URL}/entity`,
+    );
   });
 });

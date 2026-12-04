@@ -5,6 +5,7 @@ import { env } from "./env";
 import { type AuthInfo, getAuth, isTokenExpired, isTokenFresh, redirectToLogin } from "./auth";
 import { API_BASE } from "./apiBase";
 import { sessionExpired } from "./mintyUrls";
+import { announceModuleOff, isModuleOff, reasonOf } from "./moduleOff";
 import { isSessionExpired } from "./sessionExpired";
 
 //  ── Error ────────────────────────────────────────────────────────────
@@ -235,6 +236,9 @@ async function apiResponse(path: string, options: RequestInit = {}): Promise<Res
     const body = await res.json().catch(() => ({ detail: res.statusText }));
     // The person owes the Terms (the T&C rework, 2026-12-02): the hub's acceptance panel, once.
     if (isTermsOwed(res.status, body)) goToTermsPanel(termsPanelUrl(env.ACCOUNTS_API_URL));
+    // Payment Request is off - its free trial ended mid-session, say (2026-12-04): the dialog says
+    // so, with the way to Module & Subscription, in place of an error toast per action.
+    if (isModuleOff(res.status, body)) announceModuleOff(reasonOf(body));
     const rawDetail = body.detail ?? body.message;
     const msg = resolveApiErrorMessage(res.status, rawDetail, res.statusText);
     // `detail` keeps the server's own words for the shape-detectors above;
@@ -326,6 +330,8 @@ async function fetchAttachmentDownloadJson(path: string): Promise<{
       else redirectToLogin();
       throw new ApiError(401, "Your session expired. Taking you back to sign in.");
     }
+    const refused = await res.json().catch(() => null);
+    if (isModuleOff(res.status, refused)) announceModuleOff(reasonOf(refused));
     return null;
   }
 

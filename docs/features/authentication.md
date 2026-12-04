@@ -98,6 +98,20 @@ entitlement from `GET /api/auth/entitlements` and the backend re-checks role and
 membership on every call — the database decides, not the claim
 (`e2e/01_handoff.spec.ts` proves it).
 
+**Payment Request off mid-session (2026-12-04; known gap 2026-12-02).** The API refuses every
+company call while the module is off - and a free trial at its `trial_end`, not up to an hour later
+at subscription-api's pass - with 403 `"code": "module_off"` and a `reason`, `trial_ended` or
+`module_off` (minty-payment-request-api `docs/features/authentication.md`). `lib/api.ts` records the
+first one (`lib/moduleOff.ts`) and `components/ModuleOffDialog.tsx` (root layout) opens minty-web's
+question dialog, which cannot be dismissed: "Your free trial has ended" (or "Payment Request is
+switched off"), with two buttons: Subscribe - accounts-api's `/entity/<id>/settings/modules`, the
+hub's Module & Subscription tab (`hubSettingsUrl(…, "modules")`) - and Company list (accounts-api's
+`/entity`; for someone who cannot subscribe). Since 2026-12-04 (owner) it is also the refusal for a
+page opened while Payment Request is off: `ModuleGate` opens it for a member once the entitlements
+have answered (the "Module not active" page is gone; "Access Denied" stays for no role). From then on the error toasts are
+dropped (`components/Toast.tsx`): one dialog, not one toast per action. The call still
+rejects with the sentence. Tests: `components/__tests__/ModuleOffDialog.test.tsx`.
+
 ## What the role changes on screen
 
 `useUserRole()` decides which actions render: cashiers and shop managers create and

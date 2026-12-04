@@ -63,13 +63,14 @@ export function sessionExpired(): void {
 }
 
 /** The hub's settings tabs this app links to, by accounts-api's name for each address. */
-export type HubSettingsTab = "general" | "integration" | "payment-request";
+export type HubSettingsTab = "general" | "integration" | "payment-request" | "modules";
 
 /**
  * A company's settings tab in the hub (minty-web), where every company setting lives since
  * 2026-11-10 (owner): accounts-api's company address for it, whose gated hand-off mints the hub's
- * token and opens the tab - `general` (name, country, currency), `integration` (Xero) and
- * `payment-request` (the old name of the hub's Payment Settings tab). `company` is the id, or with
+ * token and opens the tab - `general` (name, country, currency), `integration` (Xero),
+ * `payment-request` (the old name of the hub's Payment Settings tab) and `modules` (Module &
+ * Subscription - where ModuleOffDialog sends someone whose trial ended). `company` is the id, or with
  * `readable` the address's own `<shortid>/<name>` (the old settings page knows only that).
  */
 export function hubSettingsUrl(
@@ -81,6 +82,11 @@ export function hubSettingsUrl(
     ? company.split("/").map(encodeURIComponent).join("/")
     : encodeURIComponent(company);
   return `${MINTY_MODULE_URL}/entity/${at}/settings/${tab}`;
+}
+
+/** Leave this app for another Minty address (another origin - never a page here), by a GET. */
+export function leaveTo(url: string): void {
+  window.location.href = url;
 }
 
 /**

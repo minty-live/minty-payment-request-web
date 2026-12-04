@@ -21,6 +21,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { moduleOffReason } from "@/lib/moduleOff";
 
 export type ToastType = "success" | "error" | "warning" | "info";
 
@@ -73,6 +74,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const showToast = useCallback(
     (message: string, type: ToastType = "success") => {
       const id = (idRef.current += 1);
+      // Payment Request went off mid-session: ModuleOffDialog says so once - no error toast per action.
+      if (type === "error" && moduleOffReason() !== null) return id;
       setToasts((prev) => [...prev, { id, message, type }]);
       window.setTimeout(() => dismissToast(id), DEFAULT_DURATION_MS);
       return id;

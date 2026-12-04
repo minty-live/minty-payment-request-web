@@ -55,10 +55,19 @@ export function getModuleClaims(): ModuleClaims {
  * the JWT-claim defaults stand. That's deliberate: nav must always reveal
  * something, even if the backend is unreachable.
  */
-export function useEntitlements(): ModuleClaims {
+export function useEntitlements(): ModuleClaims & {
+  billingOffReason: string | null;
+  settled: boolean;
+} {
   const initial = getModuleClaims();
   const [pettyCashEnabled, setPettyCashEnabled] = useState(initial.pettyCashEnabled);
   const [billingEnabled, setBillingEnabled] = useState(initial.billingEnabled);
+  // Why Payment Request is off (`trial_ended` | `module_off`; the API's gate reason) - only the
+  // live answer knows; the token never says. ModuleGate opens the trial-ended dialog on it.
+  const [billingOffReason, setBillingOffReason] = useState<string | null>(null);
+  // The live answer came back, or could not be had: until then the token's claim is only a hint,
+  // and ModuleGate says nothing on it.
+  const [settled, setSettled] = useState(false);
 
   useEffect(() => {
     const auth = getAuth();
@@ -67,19 +76,31 @@ export function useEntitlements(): ModuleClaims {
       headers: { Authorization: `Bearer ${auth.token}`, "X-Entity-Id": auth.entityId },
     })
       .then((r) => (r.ok ? r.json() : null))
-      .then((data: { petty_cash_enabled?: boolean; billing_enabled?: boolean } | null) => {
-        if (!data) return;
-        if (typeof data.petty_cash_enabled === "boolean") {
-          setPettyCashEnabled(data.petty_cash_enabled);
-        }
-        if (typeof data.billing_enabled === "boolean") {
-          setBillingEnabled(data.billing_enabled);
-        }
-      })
+      .then(
+        (
+          data: {
+            petty_cash_enabled?: boolean;
+            billing_enabled?: boolean;
+            billing_off_reason?: string | null;
+          } | null,
+        ) => {
+          if (!data) return;
+          if (typeof data.petty_cash_enabled === "boolean") {
+            setPettyCashEnabled(data.petty_cash_enabled);
+          }
+          if (typeof data.billing_enabled === "boolean") {
+            setBillingEnabled(data.billing_enabled);
+          }
+          if (typeof data.billing_off_reason === "string") {
+            setBillingOffReason(data.billing_off_reason);
+          }
+        },
+      )
       .catch(() => {
         // Non-fatal: keep the JWT-claim values that seeded state.
-      });
+      })
+      .finally(() => setSettled(true));
   }, []);
 
-  return { pettyCashEnabled, billingEnabled };
+  return { pettyCashEnabled, billingEnabled, billingOffReason, settled };
 }
