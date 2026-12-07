@@ -274,3 +274,44 @@ for (const size of [
       await page.screenshot({ path: `${process.env.E2E_SHOTS}/prw-red-${size.width}.png` });
   });
 }
+
+// The user, 2026-12-07: "Read with Minty" on the Uploaded files line opens the same file picker,
+// and the invoice picked through it is added and read.
+for (const size of [
+  { width: 360, height: 740 },
+  { width: 768, height: 1024 },
+  { width: 1440, height: 900 },
+]) {
+  test(`Read with Minty opens the file picker, and the invoice picked is read (${size.width}px)`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(size);
+    const { dialog, reads } = await openAddDialog(page, true);
+    const button = dialog.getByRole("button", { name: "Read with Minty" });
+    await expect(button).toBeVisible();
+    const chooser = page.waitForEvent("filechooser");
+    await button.click();
+    await (await chooser).setFiles(PDF);
+    await expect(dialog.locator("#pr-amount")).toHaveValue("1,200.50");
+    expect(reads).toHaveLength(1);
+    await expectNoSideScroll(page, size.width);
+  });
+}
+
+// The user, 2026-12-07: Minty scans in the preview's place for at least 3 s, the drop zone hidden
+// meanwhile; an answer that comes back at once fills the fields only as the scan ends.
+test("Minty scans in the preview's place for at least 3 seconds, then the fields fill", async ({
+  page,
+}) => {
+  const { dialog } = await openAddDialog(page, true);
+  const started = Date.now();
+  await dialog.locator('input[type="file"]').first().setInputFiles(PDF);
+  const scan = dialog.getByRole("status").filter({ hasText: "Minty is reading your invoice…" });
+  await expect(scan).toBeVisible();
+  await expect(dialog.getByText("Click or drag files here to upload")).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "Read with Minty" })).toBeDisabled();
+  await expect(dialog.locator("#pr-amount")).toHaveValue("1,200.50", { timeout: 8000 });
+  expect(Date.now() - started).toBeGreaterThanOrEqual(3000);
+  await expect(scan).toHaveCount(0);
+  await expect(dialog.getByText("Click or drag files here to upload")).toBeVisible();
+});

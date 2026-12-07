@@ -119,14 +119,12 @@ const NO_TRIES_LEFT = "Minty couldn't read this invoice. Please fill in the deta
 const tryAgain = () => within(dialog()).queryByRole("button", { name: "Try again" });
 /** The form's own Confirm - never a field's "Confirm the amount" (the owner, 2026-12-02). */
 const submitButton = () => within(dialog()).getByRole("button", { name: /^Confirm(ing…)?$/ });
-const WARNING = /Check the suggestions/;
-/** Confirm with suggestions not confirmed asks first (the owner, 2026-12-02): go on as it is. */
-const confirmAnyway = async () =>
-  userEvent.click(
-    within(await screen.findByRole("alertdialog", { name: WARNING })).getByRole("button", {
-      name: "Confirm anyway",
-    }),
-  );
+const WARNING = /Confirm the suggestions/;
+/** The form's Confirm is refused while an amber suggestion is not confirmed (the user, 2026-12-07). */
+const confirmAll = async () => {
+  for (const button of within(dialog()).queryAllByRole("button", { name: /^Confirm the / }))
+    await userEvent.click(button);
+};
 
 beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
@@ -295,8 +293,8 @@ describe("the invoice reader", () => {
       ),
     ).toBeInTheDocument();
 
+    await confirmAll(); // a new supplier is amber: the form's Confirm is refused until it is confirmed
     await userEvent.click(submitButton());
-    await confirmAnyway(); // a new supplier is amber and not confirmed: the warning asks first
 
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(seen.submits[0]).toMatchObject({
@@ -360,7 +358,7 @@ describe("the invoice reader", () => {
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
   });
 
-  it("shows the large reading cat while it reads, gone the moment the answer arrives", async () => {
+  it("shows the large reading cat in the preview's place while it reads, gone when it ends", async () => {
     // the user, 2026-11-26: large in a person's first day of reading (no read yet here)
     let answer: (r: Response) => void = () => undefined;
     serve({ extract: () => new Promise<Response>((resolve) => (answer = resolve)) });
@@ -368,14 +366,18 @@ describe("the invoice reader", () => {
     await attachAndRead(pdf());
     expect(await screen.findByText("Minty is reading your invoice…")).toBeInTheDocument();
     expect(dialog().querySelector("video")).not.toBeNull();
-    // the cat takes the drop zone's place while it reads, and the zone takes no file meanwhile
+    // the user, 2026-12-07: Minty scans in the preview's place; the drop zone is hidden and takes
+    // no file meanwhile, and Read with Minty is disabled
+    expect(within(dialog()).queryByTestId("file-preview-scroll")).toBeNull();
     expect(within(dialog()).queryByText("Click or drag files here to upload")).toBeNull();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeDisabled();
+    expect(within(dialog()).getByRole("button", { name: "Read with Minty" })).toBeDisabled();
     answer(json(200, READ));
     await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
     expect(dialog().querySelector("video")).toBeNull();
-    expect(within(dialog()).getByText("Click or drag files here to upload")).toBeInTheDocument();
+    expect(within(dialog()).getByTestId("file-preview-scroll")).toBeInTheDocument();
+    expect(within(dialog()).getByText("Click or drag files here to upload")).toBeVisible();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeEnabled();
   });
 
@@ -389,7 +391,8 @@ describe("the invoice reader", () => {
     await attachAndRead(pdf());
     expect(await within(dialog()).findByText("Reading…")).toBeInTheDocument();
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
-    // the same cat takes the drop zone's place (the user, 2026-11-26)
+    // the same cat, in the preview's place (the user, 2026-12-07)
+    expect(within(dialog()).queryByTestId("file-preview-scroll")).toBeNull();
     expect(within(dialog()).queryByText("Click or drag files here to upload")).toBeNull();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeDisabled();
   });
@@ -516,8 +519,9 @@ describe("the invoice reader", () => {
 
 // The company's AI allowance (shared with Petty Cash) and which file is read (the user, 2026-11-26:
 // the newest one attached, at once).
-// The owner, 2026-12-02: a small Confirm on every suggestion line, and a warning on the form's
-// Confirm while any suggestion is not confirmed (Go back / Confirm anyway). Save as Draft never asks.
+// The owner, 2026-12-02: a small Confirm on every amber suggestion line. The form's Confirm while any
+// is not confirmed was a warning with "Confirm anyway"; since the user, 2026-12-07, it is refused
+// (one OK). Save as Draft is never held.
 describe("confirming the reader's suggestions", () => {
   const fieldButtons = () => within(dialog()).queryAllByRole("button", { name: /^Confirm the / });
   // an inferred description: it and its account are amber, the rest teal
@@ -554,7 +558,7 @@ describe("confirming the reader's suggestions", () => {
     expect(fieldButtons()).toHaveLength(1);
   });
 
-  it("Confirm with an amber suggestion not confirmed asks first; Go back sends nothing and goes to it", async () => {
+  it("Confirm with an amber suggestion not confirmed is refused; OK sends nothing and goes to it", async () => {
     const seen = await readAll();
     await userEvent.click(
       within(dialog()).getByRole("button", { name: "Confirm the description" }),
@@ -564,19 +568,30 @@ describe("confirming the reader's suggestions", () => {
 
     const ask = await screen.findByRole("alertdialog", { name: WARNING });
     expect(ask).toHaveTextContent(
-      "Minty filled the account code from the invoice and it isn't confirmed yet. Check it, or confirm the payment request as it is.",
+      "Minty filled the account code from the invoice and it isn't confirmed yet. Confirm, change or clear it before you confirm the payment request.",
     );
     expect(seen.submits).toEqual([]);
-    await userEvent.click(within(ask).getByRole("button", { name: "Go back" }));
+    // no way through: one OK, no "Confirm anyway" and no Go back
+    expect(within(ask).queryByRole("button", { name: /anyway/ })).toBeNull();
+    expect(within(ask).queryByRole("button", { name: "Go back" })).toBeNull();
+    await userEvent.click(within(ask).getByRole("button", { name: "OK" }));
     expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
     expect(byId("pr-account")).toHaveFocus();
     expect(seen.submits).toEqual([]);
   });
 
-  it("Confirm anyway sends it once, as it is", async () => {
+  it("Confirm is refused every time until each amber suggestion is confirmed, then sends once", async () => {
     const seen = await readAll();
+    for (let i = 0; i < 2; i += 1) {
+      await userEvent.click(submitButton());
+      const ask = await screen.findByRole("alertdialog", { name: WARNING });
+      await userEvent.click(within(ask).getByRole("button", { name: "OK" }));
+      expect(byId("pr-description")).toHaveFocus(); // the first one still to confirm
+    }
+    expect(seen.submits).toEqual([]);
+
+    await confirmAll();
     await userEvent.click(submitButton());
-    await confirmAnyway();
 
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(seen.submits[0]).toMatchObject({ amount: "1200.50" });
@@ -602,10 +617,90 @@ describe("confirming the reader's suggestions", () => {
     await waitFor(() => expect(seen.submits).toHaveLength(1));
   });
 
-  it("Save as Draft never asks", async () => {
+  it("Save as Draft is never held", async () => {
     await readAll();
     await userEvent.click(within(dialog()).getByRole("button", { name: "Save as Draft" }));
     expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
+  });
+});
+
+// The user, 2026-12-07: two ways into a read - attach in the box (read at once), or press
+// "Read with Minty" on the Uploaded files line, which opens the same file picker.
+describe("Read with Minty", () => {
+  const readWithMinty = () => within(dialog()).queryByRole("button", { name: "Read with Minty" });
+  const picker = () =>
+    within(dialog()).getByLabelText("Choose files to attach") as HTMLInputElement;
+
+  it("sits on the Uploaded files line and opens the file picker", async () => {
+    serve();
+    show();
+    const button = await waitFor(() => {
+      const b = readWithMinty();
+      expect(b).not.toBeNull();
+      return b!;
+    });
+    expect(button).toHaveAttribute("type", "button");
+    const opened = vi.spyOn(picker(), "click");
+    await userEvent.click(button);
+    expect(opened).toHaveBeenCalledTimes(1);
+  });
+
+  it("an invoice picked through it is added and read; a second one is added and read too", async () => {
+    const seen = serve();
+    show();
+    await waitFor(() => expect(readWithMinty()).not.toBeNull());
+    await userEvent.click(readWithMinty()!);
+    await attach(pdf());
+    await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
+    expect(seen.extracts).toHaveLength(1);
+
+    await waitFor(() => expect(readWithMinty()).toBeEnabled());
+    const opened = vi.spyOn(picker(), "click");
+    await userEvent.click(readWithMinty()!);
+    expect(opened).toHaveBeenCalledTimes(1);
+    await attach(pdf("second.pdf"));
+    await waitFor(() => expect(seen.extracts).toHaveLength(2));
+    expect(within(dialog()).getByText(/Uploaded files \(2\)/)).toBeInTheDocument();
+  });
+
+  it("is not there with the reader switched off", async () => {
+    serve({ enabled: false });
+    show();
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/bills/extract/status/"))).toBe(
+        true,
+      ),
+    );
+    expect(readWithMinty()).toBeNull();
+  });
+
+  it("is disabled once the allowance is used up, with the reason beside it", async () => {
+    serve({
+      status: {
+        enabled: true,
+        reads_used: null,
+        reads_limit: null,
+        reads_left: null,
+        percent_left: 0,
+        blocked: true,
+        resumes_at: null,
+      },
+    });
+    show();
+    await waitFor(() => expect(readWithMinty()).not.toBeNull());
+    expect(readWithMinty()).toBeDisabled();
+    expect(readWithMinty()).toHaveAccessibleDescription(/used its AI allowance/);
+  });
+
+  it("is disabled while an invoice is being read", async () => {
+    let answer: (r: Response) => void = () => undefined;
+    serve({ extract: () => new Promise<Response>((resolve) => (answer = resolve)) });
+    show();
+    await waitFor(() => expect(readWithMinty()).not.toBeNull());
+    await attach(pdf());
+    await waitFor(() => expect(readWithMinty()).toBeDisabled());
+    answer(json(200, READ));
+    await waitFor(() => expect(readWithMinty()).toBeEnabled());
   });
 });
 

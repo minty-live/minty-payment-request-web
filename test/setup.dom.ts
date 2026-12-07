@@ -9,6 +9,8 @@ import "@testing-library/jest-dom/vitest";
 import { cleanup, configure } from "@testing-library/react";
 import { afterEach, beforeEach, vi } from "vitest";
 
+import { _setMinReadingMsForTests } from "@minty/shared/reader";
+
 import { DEFAULT_TEST_WIDTH, setViewportMatches } from "./matchMedia";
 
 // The header's badge and the side menu read the viewer from Flask on mount (lib/viewer.ts).
@@ -109,3 +111,7 @@ afterEach(() => {
   localStorage.clear();
   sessionStorage.clear();
 });
+
+// A read answers as soon as it is posted here: the 3 s floor (the user, 2026-12-07) is
+// @minty/shared's to test, with fake timers.
+beforeEach(() => _setMinReadingMsForTests(0));

@@ -107,7 +107,13 @@ is never blocked.
 **The invoice reader** (owner, 2026-11-04; `lib/invoiceReader.ts` on `@minty/shared/reader`,
 the rules shared with Petty Cash's receipt reader; the API side is minty-payment-request-api's
 `docs/features/invoice-reader.md`). **Read on attaching** (the user, 2026-11-26; it replaced the
-owner's 2026-11-18 **Read invoice** press - there is no button): the newest readable file of each
+owner's 2026-11-18 **Read invoice** press). **Two ways in** (the user, 2026-12-07): picking or
+dropping files in the zone, or **Read with Minty** at the end of the "Uploaded files" title line
+(`@minty/shared`'s `ReadButton`, drawn as onboarding's Auto Fill with its 4 s shimmer - none under
+reduced motion - and the Beta pill), which opens the zone's own file picker: the invoice picked is
+added to the list and read as one picked in the zone. Not drawn while the reader is off or its
+status unknown; disabled while a read runs, and once the allowance is used up with the reason as
+its description; on a phone it wraps under the title. The newest readable file of each
 attach goes to `POST /bills/extract/` at once, when `GET /bills/extract/status/` (fetched as the
 dialog opens; a file attached before it answers is read when it does) says the reader is on and
 the company's allowance is not used up (`canRead`). Selecting a file in the list reads nothing;
@@ -115,9 +121,13 @@ the same file is never read again (only a failure message's Try again, twice); a
 predecessor's untouched suggestions go). An HTML file is never read. **The company's AI allowance** (its grants, shared with Petty Cash):
 nothing about how much is left is shown (the user, 2026-11-26); it is updated from each read's
 answer (`onStatus`), and used up, the button is disabled with the reason beside it, and
-`limit_reached` is not the failure line. A failed read uses none of it. While it reads, the reading
-cat (Minty at her laptop, a silent loop) takes the drop zone's place - "Minty is reading your
-invoice…" in a person's first 24 hours of reading, "Reading…" after - and the form stays usable. **The caution** (owner,
+`limit_reached` is not the failure line. A failed read uses none of it. While it reads, Minty
+scanning (the user, 2026-12-07: a 3 s silent loop, `public/reader/minty-scanning.*`; Minty at her
+laptop in the drop zone before) takes the PREVIEW area's place, the drop zone is hidden (its input
+disabled) and Read with Minty is disabled - "Minty is reading your invoice…" in a person's first
+24 hours of reading, "Reading…" after - and the rest of the form stays usable. A read shows for
+at least 3 s (`@minty/shared`'s `MIN_READING_MS`): a faster answer fills the fields as the scan
+ends. **The caution** (owner,
 2026-11-19): once a read has filled, noted or offered anything, `AiCaution` sits under the fields,
 above the buttons - "AI suggestions may be inaccurate." (one sentence since 2026-11-23, owner;
 the same in Petty Cash) - and is Confirm's and Save as Draft's
@@ -153,9 +163,10 @@ Typing takes a field's outline away; Clear its orange; another file all of them.
 (the owner, 2026-12-02; `@minty/shared` v0.46): an amber "Please check" line (the read is unsure;
 never a teal one) has Confirm in Clear's design - under the sentence on a phone, at the line's end
 from `sm` - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
-value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed asks
-first ("Check the suggestions?" - Go back to the first such field, or Confirm anyway; the same set
-is not asked twice). Save as Draft never asks. **Required fields a read left
+value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed is
+**refused** (the user, 2026-12-07; until then a warning with Confirm anyway): "Confirm the
+suggestions" with one OK, nothing sent, and OK goes to the first such field - every time until
+none is left. Teal suggestions never hold it, and Save as Draft is never held. **Required fields a read left
 empty** (owner, 2026-11-23): after a read that filled anything, the supplier, account, amount and
 the two dates still empty turn red at once with their own sentences (`lib/formMessages.ts`) - with
 no focus move, which stays a refused Confirm's.

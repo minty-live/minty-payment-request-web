@@ -72,6 +72,7 @@ import {
   confirmed,
   ReaderNote,
   ReadFailedLine,
+  ReadButton,
   ReadFailedNotice,
   readFailureText,
   outlineOf,
@@ -148,6 +149,8 @@ const stagedEntry = (file: File): UploadedEntry => ({
 
 /** The reason nothing is read once the company's AI allowance is used up. */
 const ALLOWANCE_ID = "pr-ai-allowance";
+/** The second way into a read (the user, 2026-12-07), beside attaching in the zone. */
+const READ_WITH_MINTY = "Read with Minty";
 const AI_CAUTION_ID = "pr-ai-caution";
 
 /**
@@ -571,10 +574,9 @@ export function PaymentRequestModal({
   // an invoice that isn't one record of a payment (owner, 2026-11-23): nothing filled, and the form
   // says why - a line under the upload, or an OK-only question for several invoices
   const [refused, setRefused] = useState<EvidenceRefusal | null>(null);
-  // the owner, 2026-12-02: Confirm asks while suggestions are not confirmed; the fields it asked
-  // about, and the set already waved through with Confirm anyway (asked again only if it changes)
+  // Confirm is refused while amber suggestions are not confirmed (a warning with "Confirm anyway"
+  // from the owner, 2026-12-02; a block since the user, 2026-12-07): the fields it names
   const [unconfirmedAsk, setUnconfirmedAsk] = useState<InvoiceField[] | null>(null);
-  const wavedThrough = useRef("");
   // a wrong or poor invoice (the user, 2026-11-24) - warnings only, nothing is stopped: what the
   // read says it may be instead, and the free photo check (no AI) of every photo attached
   const [documentWarning, setDocumentWarning] = useState<DocumentWarning | null>(null);
@@ -629,9 +631,10 @@ export function PaymentRequestModal({
   useEffect(() => {
     startReadRef.current = startRead;
   });
-  // the reading cat (the user, 2026-11-26), drawn in the drop zone's place while it reads: large
-  // in a person's first day of reading, small after
-  const catInZone = reader.reading;
+  // Minty scanning (the user, 2026-12-07), drawn in the preview's place while it reads - at least
+  // 3 s - with the drop zone hidden; "Minty is reading your invoice…" in a person's first day of
+  // reading, "Reading…" after
+  const scanning = reader.reading;
   const hasReadable = uploadedFiles.some((x) => isReadable(x.file));
 
   /** The person changed a reader field: it is theirs now (the field's own setter still runs). */
@@ -1089,9 +1092,9 @@ export function PaymentRequestModal({
     setFieldErrors({});
     setFormError(null);
     if (confirmSubmitting) return;
-    // suggestions not confirmed: ask first (the owner, 2026-12-02), unless this set was waved through
+    // amber suggestions not confirmed: refused, every time (the user, 2026-12-07); a draft never is
     const open = unconfirmed(readerAux, SUGGESTED_ORDER);
-    if (open.length > 0 && open.join() !== wavedThrough.current) {
+    if (open.length > 0) {
       setUnconfirmedAsk(open);
       return;
     }
@@ -1172,7 +1175,7 @@ export function PaymentRequestModal({
 
   if (!open) return null;
 
-  // the warning on Confirm while suggestions are not confirmed (the owner, 2026-12-02)
+  // the refusal on Confirm while amber suggestions are not confirmed (the user, 2026-12-07)
   const askWords = unconfirmedAsk
     ? unconfirmedWarning(
         "invoice",
@@ -1230,7 +1233,14 @@ export function PaymentRequestModal({
               clearRef={draftClearRef}
             />
             <div className="min-w-0">
-              {previewFile && previewObjectUrl ? (
+              {scanning ? (
+                <ReadingCat
+                  size={readingCatSize(readerStatus)}
+                  document="invoice"
+                  place="preview"
+                  className="sm:min-h-[176px]"
+                />
+              ) : previewFile && previewObjectUrl ? (
                 <FilePreviewPane
                   item={fileToPreviewItem(previewFile, previewObjectUrl)}
                   size={previewFile.size}
@@ -1248,15 +1258,30 @@ export function PaymentRequestModal({
               )}
             </div>
 
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                Uploaded files ({uploadedFiles.length})
-                <RequiredMark />
-              </p>
-              {uploadedFiles.length > 0 ? (
-                <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
-                  Click the file to preview
-                </span>
+            {/* the title, then "Read with Minty" at the line's end (the user, 2026-12-07); on a narrow
+                phone the button wraps under the title */}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+              <div className="flex min-w-0 items-baseline gap-3">
+                <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                  Uploaded files ({uploadedFiles.length})
+                  <RequiredMark />
+                </p>
+                {uploadedFiles.length > 0 ? (
+                  <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
+                    Click the file to preview
+                  </span>
+                ) : null}
+              </div>
+              {/* the second way into a read: the zone's own picker, so the invoice picked is added
+                  and read (the newest) as one picked in the zone is. Not while the reader is off or
+                  its status unknown; disabled while reading and once the allowance is used up. */}
+              {readerStatus?.enabled && !INVOICE_LATCH.readerOff() ? (
+                <ReadButton
+                  label={READ_WITH_MINTY}
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={scanning || Boolean(readerStatus.blocked)}
+                  describedBy={readerStatus.blocked ? ALLOWANCE_ID : undefined}
+                />
               ) : null}
             </div>
             <ul className="flex flex-col gap-2">
@@ -1308,7 +1333,9 @@ export function PaymentRequestModal({
               })}
             </ul>
 
-            <div className="relative">
+            {/* the drop zone is hidden while Minty scans (the user, 2026-12-07); its input stays in
+                the page, disabled, so no file is taken meanwhile */}
+            <div className={scanning ? "hidden" : "relative"}>
               <input
                 ref={fileInputRef}
                 id="pr-attachments"
@@ -1321,19 +1348,9 @@ export function PaymentRequestModal({
                 aria-required="true"
                 aria-invalid={fieldErrors.attachments ? true : undefined}
                 aria-describedby={fieldErrors.attachments ? attachmentsErrorId : undefined}
-                // the large reading cat holds the zone's place: no file is taken meanwhile
-                disabled={catInZone}
+                disabled={scanning}
               />
-              {catInZone ? (
-                // the user, 2026-11-26: the cat where "Click or drag files here to upload" was,
-                // the zone's size; the zone is back the moment the read ends
-                <ReadingCat
-                  size={readingCatSize(readerStatus)}
-                  document="invoice"
-                  place="zone"
-                  className="sm:min-h-[176px]"
-                />
-              ) : (
+              {scanning ? null : (
                 <div className="pointer-events-none">
                   <div
                     className={`flex min-h-[156px] flex-col items-center justify-center gap-3 overflow-visible rounded-lg border-2 border-dashed px-4 py-5 sm:min-h-[176px] sm:gap-4 sm:py-6 ${fieldErrors.attachments ? "border-action-danger bg-status-danger-bg" : "border-border-input bg-surface-sunk"}`}
@@ -1367,7 +1384,7 @@ export function PaymentRequestModal({
               </p>
             ) : null}
 
-            {/* while reading, the cat is in the drop zone's place above */}
+            {/* while reading, Minty scans in the preview's place above */}
             {reader.reading ? null : reader.failure ? (
               // why, with Try again while the invoice has tries left (the user, 2026-11-26)
               <ReadFailedNotice
@@ -1396,8 +1413,9 @@ export function PaymentRequestModal({
                 <ReadFailedLine key={id} text={photoQualityText(finding, file.name)} />
               ) : null;
             })}
-            {/* used up: the reason (nothing while there is room; the user, 2026-11-26) */}
-            {hasReadable && !INVOICE_LATCH.readerOff() ? (
+            {/* used up: the reason (nothing while there is room; the user, 2026-11-26), also beside
+                the disabled Read with Minty */}
+            {(hasReadable || readerStatus?.enabled) && !INVOICE_LATCH.readerOff() ? (
               <AllowanceNote id={ALLOWANCE_ID} status={readerStatus} />
             ) : null}
             <div role="status" aria-live="polite" className="sr-only">
@@ -1729,14 +1747,7 @@ export function PaymentRequestModal({
         open={unconfirmedAsk !== null}
         zIndex={440}
         title={askWords?.title}
-        confirmVariant="primary"
-        confirmLabel="Confirm anyway"
-        backLabel="Go back"
-        onConfirm={() => {
-          wavedThrough.current = unconfirmedAsk?.join() ?? "";
-          setUnconfirmedAsk(null);
-          void handleConfirm();
-        }}
+        acknowledgeOnly
         onClose={() => {
           const first = unconfirmedAsk?.[0];
           setUnconfirmedAsk(null);
