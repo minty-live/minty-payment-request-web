@@ -16,6 +16,8 @@ import {
 
 import { useToast } from "@/components/Toast";
 import { mintyFetch } from "@/components/ui/sidebarHost";
+// the chat previews an attached PDF through the shared viewer (user, 2026-12-08)
+import "@/lib/filePreview";
 
 const send = (message: ContactMessage) =>
   mintyFetch<ContactReceipt>("/api/me/contact", { method: "POST", form: contactFormData(message) });

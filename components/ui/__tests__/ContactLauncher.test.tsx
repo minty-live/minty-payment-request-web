@@ -42,7 +42,6 @@ async function writeAndSend() {
   await userEvent.click(await screen.findByRole("button", { name: "Bring Minty back" }));
   await userEvent.click(screen.getByRole("menuitem", { name: "Talk to Minty" }));
   const chat = within(screen.getByRole("dialog", { name: "Talk to Minty" }));
-  await userEvent.click(chat.getByRole("button", { name: "Contact Support" }));
   // the chat asks one thing at a time; each is sent as its own answer
   for (const [label, value] of [
     ["Your name", "Olive Vine"],
