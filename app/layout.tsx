@@ -30,6 +30,11 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+// My Profile is switched off for now (the user, 2026-12-09): with no profile slot the
+// sidebar draws the person as plain text and the header's initials go to Select Entity
+// (@minty/shared's no-slot path). Set to true to bring both doors back.
+const MY_PROFILE_ON = false;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -49,7 +54,11 @@ export default function RootLayout({
               app/layout.tsx. */}
           <SidebarProvider
             look="classic"
-            profile={<ProfilePanel subscriptions={<SubscriptionsOverviewCard />} />}
+            profile={
+              MY_PROFILE_ON ? (
+                <ProfilePanel subscriptions={<SubscriptionsOverviewCard />} />
+              ) : undefined
+            }
           >
             <div id="app-scroll-root" className="min-h-dvh min-h-screen w-full min-w-0 max-w-full">
               {children}

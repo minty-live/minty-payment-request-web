@@ -133,7 +133,8 @@ test.describe("the sidebar", () => {
     await requireStack();
   });
 
-  test("the initials open My Profile over the page, and its ‹ goes back to the menu", async ({
+  // My Profile is switched off for now (the user, 2026-12-09; MY_PROFILE_ON in app/layout.tsx): back with it.
+  test.skip("the initials open My Profile over the page, and its ‹ goes back to the menu", async ({
     page,
   }) => {
     const creds = requireCredentials();
@@ -221,7 +222,8 @@ test.describe("the sidebar", () => {
     ).toBeVisible();
   });
 
-  test("a save sends only what changed, and the header shows the new name at once", async ({
+  // My Profile is switched off for now (the user, 2026-12-09; MY_PROFILE_ON in app/layout.tsx): back with it.
+  test.skip("a save sends only what changed, and the header shows the new name at once", async ({
     page,
   }) => {
     const creds = requireCredentials();
@@ -246,7 +248,8 @@ test.describe("the sidebar", () => {
     await expect(page.getByText("Your profile is saved.")).toBeVisible();
   });
 
-  test("a refusal is Flask's own sentence, shown in the card with what was typed", async ({
+  // My Profile is switched off for now (the user, 2026-12-09; MY_PROFILE_ON in app/layout.tsx): back with it.
+  test.skip("a refusal is Flask's own sentence, shown in the card with what was typed", async ({
     page,
   }) => {
     const creds = requireCredentials();
@@ -267,7 +270,8 @@ test.describe("the sidebar", () => {
     await expect(profile.getByRole("textbox", { name: "Email" })).toHaveValue("taken@example.test");
   });
 
-  test("a failed subscriptions read - a 404 too, there is no dark switch - says so in the card, and Try again re-reads", async ({
+  // My Profile is switched off for now (the user, 2026-12-09; MY_PROFILE_ON in app/layout.tsx): back with it.
+  test.skip("a failed subscriptions read - a 404 too, there is no dark switch - says so in the card, and Try again re-reads", async ({
     page,
   }) => {
     const creds = requireCredentials();
