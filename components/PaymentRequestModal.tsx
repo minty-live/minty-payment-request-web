@@ -1175,7 +1175,8 @@ export function PaymentRequestModal({
 
   if (!open) return null;
 
-  // the refusal on Confirm while amber suggestions are not confirmed (the user, 2026-12-07)
+  // the refusal on Confirm while amber suggestions are not confirmed (the user, 2026-12-07; Go back /
+  // Confirm all since 2026-12-09)
   const askWords = unconfirmedAsk
     ? unconfirmedWarning(
         "invoice",
@@ -1747,11 +1748,20 @@ export function PaymentRequestModal({
         open={unconfirmedAsk !== null}
         zIndex={440}
         title={askWords?.title}
-        acknowledgeOnly
+        backLabel="Go back"
+        confirmLabel="Confirm all"
+        confirmVariant="primary"
         onClose={() => {
           const first = unconfirmedAsk?.[0];
           setUnconfirmedAsk(null);
           if (first) document.getElementById(SUGGESTED_INPUT[first])?.focus();
+        }}
+        onConfirm={() => {
+          // every field it names is confirmed; nothing is sent - the person presses Confirm again
+          // (the user, 2026-12-09)
+          const fields = unconfirmedAsk ?? [];
+          setUnconfirmedAsk(null);
+          applyReader(fields.reduce((next, field) => confirmed(next, field), readerNow()));
         }}
       >
         {askWords?.text}

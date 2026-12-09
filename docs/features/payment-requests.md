@@ -165,8 +165,9 @@ never a teal one) has Confirm in Clear's design - under the sentence on a phone,
 from `sm` - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
 value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed is
 **refused** (the user, 2026-12-07; until then a warning with Confirm anyway): "Confirm the
-suggestions" with one OK, nothing sent, and OK goes to the first such field - every time until
-none is left. Teal suggestions never hold it, and Save as Draft is never held. **Required fields a read left
+suggestions", nothing sent: Go back goes to the first such field, and Confirm all (the user,
+2026-12-09; one OK until then) confirms every field it names and closes - the person presses
+Confirm again. It asks every time until none is left. Teal suggestions never hold it, and Save as Draft is never held. **Required fields a read left
 empty** (owner, 2026-11-23): after a read that filled anything, the supplier, account, amount and
 the two dates still empty turn red at once with their own sentences (`lib/formMessages.ts`) - with
 no focus move, which stays a refused Confirm's.

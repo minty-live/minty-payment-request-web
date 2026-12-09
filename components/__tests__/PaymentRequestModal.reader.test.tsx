@@ -571,13 +571,30 @@ describe("confirming the reader's suggestions", () => {
       "Minty filled the account code from the invoice and it isn't confirmed yet. Confirm, change or clear it before you confirm the payment request.",
     );
     expect(seen.submits).toEqual([]);
-    // no way through: one OK, no "Confirm anyway" and no Go back
+    // no way through: Go back and Confirm all (the user, 2026-12-09), no "Confirm anyway", no OK
     expect(within(ask).queryByRole("button", { name: /anyway/ })).toBeNull();
-    expect(within(ask).queryByRole("button", { name: "Go back" })).toBeNull();
-    await userEvent.click(within(ask).getByRole("button", { name: "OK" }));
+    expect(within(ask).queryByRole("button", { name: "OK" })).toBeNull();
+    await userEvent.click(within(ask).getByRole("button", { name: "Go back" }));
     expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
     expect(byId("pr-account")).toHaveFocus();
     expect(seen.submits).toEqual([]);
+  });
+
+  it("Confirm all confirms every amber suggestion and sends nothing; the next Confirm sends once", async () => {
+    const seen = await readAll();
+    expect(fieldButtons().length).toBeGreaterThan(0);
+    await userEvent.click(submitButton());
+
+    const ask = await screen.findByRole("alertdialog", { name: WARNING });
+    await userEvent.click(within(ask).getByRole("button", { name: "Confirm all" }));
+
+    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
+    expect(fieldButtons()).toHaveLength(0);
+    expect(seen.submits).toEqual([]); // the person presses Confirm themselves
+
+    await userEvent.click(submitButton());
+    await waitFor(() => expect(seen.submits).toHaveLength(1));
+    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
   });
 
   it("Confirm is refused every time until each amber suggestion is confirmed, then sends once", async () => {
@@ -585,7 +602,7 @@ describe("confirming the reader's suggestions", () => {
     for (let i = 0; i < 2; i += 1) {
       await userEvent.click(submitButton());
       const ask = await screen.findByRole("alertdialog", { name: WARNING });
-      await userEvent.click(within(ask).getByRole("button", { name: "OK" }));
+      await userEvent.click(within(ask).getByRole("button", { name: "Go back" }));
       expect(byId("pr-description")).toHaveFocus(); // the first one still to confirm
     }
     expect(seen.submits).toEqual([]);
