@@ -1590,7 +1590,7 @@ export function PaymentRequestModal({
                 ) : null}
                 {currency.status === "unset" ? (
                   <p className="mt-1 text-xs text-status-danger-ink" role="alert">
-                    Your company has no currency set. Choose one in{" "}
+                    Your entity has no currency set. Choose one in{" "}
                     <a
                       href={hubSettingsUrl(entityId, "general")}
                       className="font-medium underline underline-offset-2 hover:opacity-80 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus"
@@ -1601,7 +1601,7 @@ export function PaymentRequestModal({
                   </p>
                 ) : currency.status === "error" ? (
                   <p className="mt-1 text-xs text-status-danger-ink" role="alert">
-                    We couldn&apos;t load your company&apos;s currency.{" "}
+                    We couldn&apos;t load your entity&apos;s currency.{" "}
                     <button
                       type="button"
                       onClick={currency.retry}

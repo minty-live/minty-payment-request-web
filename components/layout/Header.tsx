@@ -35,7 +35,7 @@ export function Header({
   backLabel = "Back",
   statusBadge,
   titleActions,
-  companyName = "Insert Company Here",
+  companyName = "Insert Entity Here",
   xeroConnected,
   suppressTopSafeArea = false,
   noBorder = false,

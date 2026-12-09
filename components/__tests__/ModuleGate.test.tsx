@@ -127,7 +127,7 @@ describe("a member of a company without the module", () => {
     expect(go.getAttribute("href")).toBe(
       `${env.ACCOUNTS_API_URL}/entity/${ENTITY_ID}/settings/modules`,
     );
-    expect(screen.getByRole("button", { name: "Company list" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Entity list" })).toBeInTheDocument();
   });
 
   it("waits for the database before saying anything - a token that says no is only a hint", async () => {

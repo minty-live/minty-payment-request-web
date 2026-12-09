@@ -347,7 +347,7 @@ describe("the invoice reader", () => {
     show();
     await attachAndRead(pdf("one.pdf"));
     expect(
-      await screen.findByText("Minty isn't available for this company yet."),
+      await screen.findByText("Minty isn't available for this entity yet."),
     ).toBeInTheDocument();
     expect(tryAgain()).toBeNull();
     await attach(pdf("two.pdf"));
@@ -420,7 +420,7 @@ describe("the invoice reader", () => {
   it.each([
     [{ reason: "rate_limited" }, "Minty is busy. Please try again in a minute.", true],
     [{ reason: "file_too_large", max_file_mb: 10 }, "This file is too large (max 10 MB).", false],
-    [{ reason: "no_context" }, "Minty isn't available for this company yet.", false],
+    [{ reason: "no_context" }, "Minty isn't available for this entity yet.", false],
   ])("says why by reason: %o", async (answer, text, retryable) => {
     serve({ extract: () => json(200, { suggestions: null, ...answer }) });
     show();
@@ -735,7 +735,7 @@ describe("reading on attach: the file and the company's AI allowance", () => {
     await screen.findByRole("button", { name: "Remove invoice.pdf" });
     expect(
       await within(dialog()).findByText(
-        "Your company has used its AI allowance. Fill in the details yourself.",
+        "Your entity has used its AI allowance. Fill in the details yourself.",
       ),
     ).toBeInTheDocument();
     expect(seen.extracts).toHaveLength(0);
@@ -768,7 +768,7 @@ describe("reading on attach: the file and the company's AI allowance", () => {
     await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
     expect(
       within(dialog()).getByText(
-        "Your company has used its AI allowance. Fill in the details yourself.",
+        "Your entity has used its AI allowance. Fill in the details yourself.",
       ),
     ).toBeInTheDocument();
   });

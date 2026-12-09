@@ -227,7 +227,7 @@ describe("a 401", () => {
 
     expect(err.status).toBe(401);
     expect(err.message).toBe(
-      "You don't have access to that. If you've just been added to a company, try picking it again from the company list.",
+      "You don't have access to that. If you've just been added to an entity, try picking it again from the entity list.",
     );
     // The cookies are still there: nothing was signed out, and the page stays where it is.
     expect(getAuth()?.token).toBe(TOKEN);

@@ -229,7 +229,7 @@ async function apiResponse(path: string, options: RequestInit = {}): Promise<Res
         401,
         deniedMsg && readsAsProse(deniedMsg)
           ? deniedMsg
-          : "You don't have access to that. If you've just been added to a company, try picking it again from the company list.",
+          : "You don't have access to that. If you've just been added to an entity, try picking it again from the entity list.",
         typeof deniedRaw === "string" ? deniedRaw : JSON.stringify(deniedRaw ?? ""),
       );
     }

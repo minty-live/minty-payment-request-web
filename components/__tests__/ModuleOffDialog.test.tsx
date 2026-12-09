@@ -85,7 +85,7 @@ describe("ModuleOffDialog", () => {
       await expect(fetchBills()).rejects.toMatchObject({ status: 403 });
     });
 
-    fireEvent.click(screen.getByRole("button", { name: "Company list" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entity list" }));
 
     expect(location.href).toBe(`${env.ACCOUNTS_API_URL}/entity`);
   });

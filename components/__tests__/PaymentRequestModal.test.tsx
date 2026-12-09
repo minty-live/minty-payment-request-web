@@ -490,7 +490,7 @@ describe("the company's currency", () => {
     const { posted } = serve({ currency: () => answer(200, { currency_code: "" }) });
     await showFresh();
 
-    expect(await screen.findByText(/Your company has no currency set/)).toBeInTheDocument();
+    expect(await screen.findByText(/Your entity has no currency set/)).toBeInTheDocument();
     expect(within(dialog()).getByLabelText("Currency")).toHaveTextContent("—");
     // the currency is set on the hub's General tab (2026-11-10), through accounts-api
     expect(screen.getByRole("link", { name: "Settings, under General" })).toHaveAttribute(
@@ -533,7 +533,7 @@ describe("the company's currency", () => {
       });
       await showFresh();
 
-      expect(await screen.findByText(/couldn.t load your company.s currency/)).toBeInTheDocument();
+      expect(await screen.findByText(/couldn.t load your entity.s currency/)).toBeInTheDocument();
       expect(saveDraft()).toBeDisabled();
 
       await userEvent.click(screen.getByRole("button", { name: "Try again" }));

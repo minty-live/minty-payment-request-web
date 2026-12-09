@@ -46,7 +46,7 @@ async function writeAndSend() {
   for (const [label, value] of [
     ["Your name", "Olive Vine"],
     ["Your email", "olive@test.com"],
-    ["Your company", "Olive Tree Cafe"],
+    ["Your entity", "Olive Tree Cafe"],
   ]) {
     await userEvent.type(chat.getByLabelText(label), value);
     await userEvent.click(chat.getByRole("button", { name: "Send answer" }));

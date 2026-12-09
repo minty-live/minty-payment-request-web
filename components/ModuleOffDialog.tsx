@@ -44,7 +44,7 @@ export function ModuleOffDialog() {
         image="dont"
         entityName={auth.entityName || null}
         busy={false}
-        backLabel="Company list"
+        backLabel="Entity list"
         confirmLabel="Subscribe"
         confirmHref={hubSettingsUrl(auth.entityId, "modules")}
         onConfirm={stay}
@@ -53,8 +53,8 @@ export function ModuleOffDialog() {
       >
         <p>
           {trialEnded
-            ? "This company's free trial of Payment Request has ended. Subscribe in Module & Subscription to keep using it - what you have saved is kept."
-            : "Payment Request isn't switched on for this company. An admin can turn it on in Module & Subscription."}
+            ? "This entity's free trial of Payment Request has ended. Subscribe in Module & Subscription to keep using it - what you have saved is kept."
+            : "Payment Request isn't switched on for this entity. An admin can turn it on in Module & Subscription."}
         </p>
       </ConfirmDialog>
     </div>,

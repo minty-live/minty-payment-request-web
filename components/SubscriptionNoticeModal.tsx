@@ -81,7 +81,7 @@ export function SubscriptionNoticeModal({ notice, onClose }: SubscriptionNoticeM
               here would be a click that fails. Name who to ask instead. */}
         {!notice.can_manage && notice.payer ? (
           <p>
-            Billing for this company is managed by {notice.payer.name || notice.payer.email}
+            Billing for this entity is managed by {notice.payer.name || notice.payer.email}
             {notice.payer.name && notice.payer.email ? ` <${notice.payer.email}>` : ""} — only they
             can change its subscription.
           </p>
