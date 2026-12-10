@@ -220,10 +220,8 @@ test("the upload says it is mandatory, and red-lines only after a failed Confirm
   const input = dialog.locator('input[type="file"]').first();
   await expect(input).toHaveAttribute("aria-required", "true");
 
-  // Not `.first()`: the empty-preview placeholder above is also a grey dashed box.
-  const zone = dialog
-    .locator(".border-dashed")
-    .filter({ hasText: "Click or drag files here to upload" });
+  // the shared upload box (the user's design, 2026-12-10)
+  const zone = dialog.getByRole("button", { name: "Upload an invoice" });
   const before = await zone.evaluate((el) => getComputedStyle(el).borderColor);
 
   await dialog.getByRole("button", { name: /^Confirm(ing…)?$/ }).click();
@@ -234,8 +232,8 @@ test("the upload says it is mandatory, and red-lines only after a failed Confirm
     }),
   ).toBeVisible();
   await expect(input).toHaveAttribute("aria-invalid", "true");
-  const after = await zone.evaluate((el) => getComputedStyle(el).borderColor);
-  expect(after).not.toBe(before);
+  // the box fades its colours (transition-colors): wait for the change to settle
+  await expect.poll(() => zone.evaluate((el) => getComputedStyle(el).borderColor)).not.toBe(before);
 
   // and it clears itself the moment a file arrives
   await input.setInputFiles(JPG);
@@ -245,7 +243,7 @@ test("the upload says it is mandatory, and red-lines only after a failed Confirm
     }),
   ).toHaveCount(0);
   await expect(input).not.toHaveAttribute("aria-invalid", "true");
-  expect(await zone.evaluate((el) => getComputedStyle(el).borderColor)).toBe(before);
+  await expect.poll(() => zone.evaluate((el) => getComputedStyle(el).borderColor)).toBe(before);
 });
 
 // 2026-11-04 (found in QA at 1917x915): the dialog's full-screen wrapper hid only the x overflow,

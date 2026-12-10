@@ -3,6 +3,7 @@
 import { createPortal } from "react-dom";
 import type { ChangeEvent } from "react";
 import { useEffect, useId, useRef, useState } from "react";
+import { UploadBox } from "@minty/shared/ui";
 import { isHeic } from "@minty/shared/heic";
 import { pushAppScrollLock } from "@/lib/appScrollRoot";
 import {
@@ -18,6 +19,7 @@ import {
   formatFileSize,
   isAllowedAttachment,
   ATTACHMENT_ACCEPT,
+  ATTACHMENT_FORMATS,
 } from "@/lib/fileAttachmentPreview";
 import { RequiredMark } from "@/components/RequiredMark";
 import {
@@ -91,7 +93,7 @@ const shellClass =
   "relative z-[1] flex max-h-[min(100dvh-1rem,760px)] w-full min-w-0 max-w-[520px] flex-col rounded-xl bg-surface-card shadow-xl ring-1 ring-border-subtle sm:max-h-[min(92dvh,760px)] sm:rounded-2xl";
 
 const bankSlipModalFooterCancelClass =
-  "box-border h-12 min-h-[48px] w-full min-w-0 cursor-pointer rounded-lg border-2 border-action-secondary-border bg-surface-card px-3 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:min-h-[44px] sm:flex-1 sm:px-4";
+  "box-border h-12 min-h-[48px] w-full min-w-0 cursor-pointer rounded-lg border border-border-input bg-surface-card px-3 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:min-h-[44px] sm:flex-1 sm:px-4";
 
 const bankSlipModalFooterPrimaryClass =
   "box-border h-12 min-h-[48px] w-full min-w-0 cursor-pointer rounded-lg border border-transparent bg-action-primary px-4 text-sm font-semibold text-action-on-primary shadow-sm transition-colors hover:bg-action-primary-hover active:bg-action-primary-pressed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:min-h-[44px] sm:flex-1";
@@ -607,20 +609,18 @@ export function BankSlipDetailsModal({
     onRemoveFile?.(fileId);
   };
 
-  const handleStagedFilesSelected = (e: ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files;
-    if (!list?.length) return;
+  /** Files picked or dropped on the box: checked, then added. */
+  const addStagedFiles = (list: File[]) => {
+    if (!list.length) return;
     const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
     const oversized = Array.from(list).filter((file) => file.size > MAX_FILE_SIZE);
     if (oversized.length > 0) {
       setUploadError(filesTooBig(oversized.map((f) => f.name)));
-      e.target.value = "";
       return;
     }
     const disallowed = Array.from(list).filter((file) => !isAllowedAttachment(file));
     if (disallowed.length > 0) {
       setUploadError(filesNotOpenable(disallowed.map((f) => f.name)));
-      e.target.value = "";
       return;
     }
     const added: StagedBankSlipEntry[] = Array.from(list).map((file) => ({
@@ -634,8 +634,14 @@ export function BankSlipDetailsModal({
     setSelectedStagedId(added[added.length - 1]?.id ?? null);
     setSelectedFileId(null);
     setUploadError(null);
+  };
+
+  const handleStagedFilesSelected = (e: ChangeEvent<HTMLInputElement>) => {
+    addStagedFiles(Array.from(e.target.files ?? []));
     e.target.value = "";
   };
+
+  const slipInputRef = useRef<HTMLInputElement>(null);
 
   const removeStaged = (entryId: string) => {
     setStagedUploads((prev) => prev.filter((x) => x.id !== entryId));
@@ -966,10 +972,19 @@ export function BankSlipDetailsModal({
             </ul>
 
             {showInlineUpload ? (
-              <div className="relative">
+              <UploadBox
+                title="Upload bank slips"
+                formats={ATTACHMENT_FORMATS}
+                invalid={slipsMissing}
+                disabled={uploading}
+                onOpen={() => slipInputRef.current?.click()}
+                onDrop={addStagedFiles}
+              >
                 <input
+                  onClick={(e) => e.stopPropagation()}
+                  ref={slipInputRef}
                   type="file"
-                  className="absolute inset-0 z-20 h-full min-h-[156px] w-full cursor-pointer opacity-0 sm:min-h-[176px]"
+                  className="hidden"
                   multiple
                   accept={ATTACHMENT_ACCEPT}
                   onChange={handleStagedFilesSelected}
@@ -979,27 +994,7 @@ export function BankSlipDetailsModal({
                   aria-invalid={slipsMissing ? true : undefined}
                   aria-describedby={uploadError ? uploadErrorId : undefined}
                 />
-                <div className="pointer-events-none">
-                  <div
-                    className={`flex min-h-[156px] flex-col items-center justify-center gap-3 overflow-visible rounded-lg border-2 border-dashed px-4 py-5 sm:min-h-[176px] sm:gap-4 sm:py-6 ${slipsMissing ? "border-action-danger bg-status-danger-bg" : "border-border-input bg-surface-sunk"}`}
-                  >
-                    <span
-                      className="material-symbols-outlined inline-block origin-center text-[48px] leading-none text-text-disabled [font-variation-settings:'FILL'_0,'wght'_400,'GRAD'_0,'opsz'_48] scale-[1.78] sm:text-[48px] sm:scale-[2.02]"
-                      aria-hidden
-                    >
-                      cloud_upload
-                    </span>
-                    <div className="flex flex-col items-center">
-                      <p className="px-2 text-center text-[14px] font-medium leading-tight text-text-secondary">
-                        Click to upload or drag and drop
-                      </p>
-                      <p className="mt-1 px-2 text-center text-[12px] leading-tight text-text-disabled">
-                        PDF, JPEG, PNG, HEIC, HTML (Max 10MB)
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              </UploadBox>
             ) : null}
           </div>
         </div>

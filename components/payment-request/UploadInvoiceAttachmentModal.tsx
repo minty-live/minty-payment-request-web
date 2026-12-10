@@ -2,12 +2,14 @@
 
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState } from "react";
+import { UploadBox } from "@minty/shared/ui";
 import { pushAppScrollLock } from "@/lib/appScrollRoot";
 import { ApiError } from "@/lib/api";
 import {
   formatFileSize,
   isAllowedAttachment,
   ATTACHMENT_ACCEPT,
+  ATTACHMENT_FORMATS,
 } from "@/lib/fileAttachmentPreview";
 import { RequiredMark } from "@/components/RequiredMark";
 import {
@@ -111,20 +113,18 @@ export function UploadInvoiceAttachmentModal({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open, onClose, previewFileId, uploading]);
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files;
-    if (!list?.length) return;
+  /** Files picked or dropped on the box: checked, then added. */
+  const addFiles = (list: File[]) => {
+    if (!list.length) return;
     const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
     const oversized = Array.from(list).filter((file) => file.size > MAX_FILE_SIZE);
     if (oversized.length > 0) {
       setUploadError(filesTooBig(oversized.map((f) => f.name)));
-      e.target.value = "";
       return;
     }
     const disallowed = Array.from(list).filter((file) => !isAllowedAttachment(file));
     if (disallowed.length > 0) {
       setUploadError(filesNotOpenable(disallowed.map((f) => f.name)));
-      e.target.value = "";
       return;
     }
     const added: UploadedEntry[] = Array.from(list).map((file) => ({
@@ -137,6 +137,10 @@ export function UploadInvoiceAttachmentModal({
     setUploadedFiles((prev) => [...prev, ...added]);
     setPreviewFileId(added[added.length - 1]?.id ?? null);
     setUploadError(null);
+  };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(e.target.files ?? []));
     e.target.value = "";
   };
 
@@ -323,11 +327,18 @@ export function UploadInvoiceAttachmentModal({
               </ul>
             </div>
 
-            <div className="relative min-w-0">
+            <UploadBox
+              title="Upload attachments"
+              formats={ATTACHMENT_FORMATS}
+              invalid={filesMissing}
+              onOpen={() => fileInputRef.current?.click()}
+              onDrop={addFiles}
+            >
               <input
+                onClick={(e) => e.stopPropagation()}
                 ref={fileInputRef}
                 type="file"
-                className="absolute inset-0 z-20 h-full min-h-[156px] w-full cursor-pointer opacity-0 sm:min-h-[176px]"
+                className="hidden"
                 multiple
                 accept={ATTACHMENT_ACCEPT}
                 onChange={handleFilesSelected}
@@ -336,27 +347,7 @@ export function UploadInvoiceAttachmentModal({
                 aria-invalid={filesMissing ? true : undefined}
                 aria-describedby={uploadError ? uploadErrorId : undefined}
               />
-              <div className="pointer-events-none">
-                <div
-                  className={`flex min-h-[156px] flex-col items-center justify-center gap-3 overflow-visible rounded-lg border-2 border-dashed px-4 py-5 sm:min-h-[176px] sm:gap-4 sm:py-6 ${filesMissing ? "border-action-danger bg-status-danger-bg" : "border-border-input bg-surface-sunk"}`}
-                >
-                  <span
-                    className="material-symbols-outlined inline-block origin-center text-[48px] leading-none text-text-disabled [font-variation-settings:'FILL'_0,'wght'_400,'GRAD'_0,'opsz'_48] scale-[1.78] sm:scale-[2.02]"
-                    aria-hidden
-                  >
-                    cloud_upload
-                  </span>
-                  <div className="flex flex-col items-center">
-                    <p className="px-2 text-center text-[14px] font-medium leading-tight text-text-secondary">
-                      Click or drag files here to upload
-                    </p>
-                    <p className="mt-1 px-2 text-center text-[12px] leading-tight text-text-disabled">
-                      PDF, JPEG, PNG, HEIC, HTML (Max 10MB)
-                    </p>
-                  </div>
-                </div>
-              </div>
-            </div>
+            </UploadBox>
           </div>
         </div>
 
@@ -365,7 +356,7 @@ export function UploadInvoiceAttachmentModal({
             type="button"
             onClick={onClose}
             disabled={uploading}
-            className="box-border h-12 min-h-[48px] w-full min-w-0 cursor-pointer rounded-lg border-2 border-action-secondary-border bg-surface-card px-3 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:min-h-[44px] sm:flex-1 sm:px-4"
+            className="box-border h-12 min-h-[48px] w-full min-w-0 cursor-pointer rounded-lg border border-border-input bg-surface-card px-3 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:h-11 sm:min-h-[44px] sm:flex-1 sm:px-4"
           >
             Cancel
           </button>

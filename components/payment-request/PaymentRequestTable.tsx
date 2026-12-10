@@ -266,7 +266,7 @@ const viewPaymentsButtonClass =
   "box-border inline-flex h-10 min-h-10 w-max max-w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-0 bg-state-selected px-3 text-xs font-medium text-text-link transition-colors hover:brightness-95 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:bg-action-disabled disabled:text-text-disabled disabled:hover:bg-action-disabled sm:h-[42px] sm:min-h-[42px] sm:px-4 sm:text-sm";
 
 const uploadBankslipButtonClass =
-  "box-border inline-flex h-10 min-h-10 w-max max-w-full cursor-pointer items-center justify-center gap-2 rounded-lg border-2 border-action-secondary-border bg-surface-card px-3 text-xs font-semibold text-action-secondary-text transition-colors hover:bg-state-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:h-[42px] sm:min-h-[42px] sm:px-4 sm:text-sm";
+  "box-border inline-flex h-10 min-h-10 w-max max-w-full cursor-pointer items-center justify-center gap-2 rounded-lg border border-border-input bg-surface-card px-3 text-xs font-semibold text-text-primary transition-colors hover:bg-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:h-[42px] sm:min-h-[42px] sm:px-4 sm:text-sm";
 
 const uploadBankslipReadOnlyClass =
   "box-border inline-flex h-10 min-h-10 w-max max-w-full cursor-default items-center justify-center gap-2 rounded-lg border-2 border-border-default bg-surface-sunk px-3 text-xs font-semibold text-text-disabled sm:h-[42px] sm:min-h-[42px] sm:px-4 sm:text-sm";
@@ -1647,7 +1647,7 @@ export function PaymentRequestTable({
               <div className="flex items-center gap-2 border-t border-border-default px-3 py-2">
                 <button
                   type="button"
-                  className="inline-flex h-9 min-h-[44px] w-full min-w-0 flex-1 items-center justify-center rounded-lg border-2 border-action-secondary-border bg-surface-card px-4 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:min-h-9"
+                  className="inline-flex h-9 min-h-[44px] w-full min-w-0 flex-1 items-center justify-center rounded-lg border border-border-input bg-surface-card px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus sm:min-h-9"
                   onClick={() => setColumnVisibilityDraft({ ...DEFAULT_COLUMN_VISIBILITY })}
                 >
                   Reset

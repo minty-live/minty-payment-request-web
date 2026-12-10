@@ -101,10 +101,10 @@ const show = (props: Partial<Props> = {}) =>
   );
 
 const dialog = () => screen.getAllByRole("dialog")[0];
-const uploadButton = () => within(dialog()).getByRole("button", { name: /^Upload/ });
+const uploadButton = () => within(dialog()).getByRole("button", { name: /^(Upload|Uploading…)$/ });
 const filePicker = () => within(dialog()).getByLabelText("Choose bank slips to attach");
-/** The dashed box behind the (invisible, overlaid) file input. */
-const dropZone = () => filePicker().parentElement!.querySelector(".border-dashed") as HTMLElement;
+/** The shared upload box (the user's design, 2026-12-10). */
+const dropZone = () => within(dialog()).getByRole("button", { name: "Upload bank slips" });
 
 const slip = (name = "slip.pdf") => new File(["%PDF-1.4"], name, { type: "application/pdf" });
 const attachmentPosts = (calls: Call[]) =>
@@ -258,7 +258,7 @@ describe("saying a slip is needed", () => {
     // least one bank slip" guard in handleCommitInlineUpload is belt-and-braces. A REFUSED
     // file is the path that actually leaves this dialog with an error and nothing staged.
     show({ inlineUploadBillContext: { billId: BILL_ID } });
-    expect(dropZone()).toHaveClass("border-border-input");
+    expect(dropZone()).not.toHaveClass("border-action-danger");
 
     const input = filePicker() as HTMLInputElement;
     Object.defineProperty(input, "files", {
@@ -270,6 +270,22 @@ describe("saying a slip is needed", () => {
     await waitFor(() => expect(dropZone()).toHaveClass("border-action-danger"));
     expect(filePicker()).toHaveAttribute("aria-invalid", "true");
     expect(uploadButton()).toBeDisabled();
+  });
+
+  // the user's design, 2026-12-10: a file dropped on the shared box goes through the same checks
+  it("checks a dropped file as it checks a picked one: refused, then taken", async () => {
+    show({ inlineUploadBillContext: { billId: BILL_ID } });
+    const files = (f: File) => ({ dataTransfer: { files: [f], types: ["Files"] } });
+    fireEvent.drop(
+      dropZone(),
+      files(new File(["x"], "books.xlsx", { type: "application/vnd.ms-excel" })),
+    );
+    await waitFor(() => expect(dropZone()).toHaveClass("border-action-danger"));
+    expect(uploadButton()).toBeDisabled();
+
+    fireEvent.drop(dropZone(), files(new File(["%PDF"], "slip.pdf", { type: "application/pdf" })));
+    await waitFor(() => expect(uploadButton()).toBeEnabled());
+    expect(within(dialog()).getAllByText("slip.pdf").length).toBeGreaterThan(0);
   });
 
   it("blames the server, not the drop zone, when the upload itself fails", async () => {
@@ -285,7 +301,7 @@ describe("saying a slip is needed", () => {
     await userEvent.click(uploadButton());
 
     expect(await within(dialog()).findByText("Files need to be under 10MB.")).toBeInTheDocument();
-    expect(dropZone()).toHaveClass("border-border-input");
+    expect(dropZone()).not.toHaveClass("border-action-danger");
     expect(filePicker()).not.toHaveAttribute("aria-invalid");
   });
 });

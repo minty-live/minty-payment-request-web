@@ -122,7 +122,7 @@ async function uploadFromRow(page: Page) {
   const dialog = page.getByRole("dialog", { name: /Upload Bank Slip/ });
   await expect(dialog).toBeVisible();
   await dialog.getByLabel("Choose bank slips to attach").setInputFiles(SLIP_FILE);
-  await dialog.getByRole("button", { name: /^Upload/ }).click();
+  await dialog.getByRole("button", { name: /^(Upload|Uploading…)$/ }).click();
   return dialog;
 }
 

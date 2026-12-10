@@ -323,7 +323,9 @@ describe("paying part of it", () => {
       within(slipDialog()).getByLabelText("Choose bank slips to attach"),
       new File(["%PDF-1.4"], "slip.pdf", { type: "application/pdf" }),
     );
-    await userEvent.click(within(slipDialog()).getByRole("button", { name: /^Upload/ }));
+    await userEvent.click(
+      within(slipDialog()).getByRole("button", { name: /^(Upload|Uploading…)$/ }),
+    );
     expect(await within(dialog()).findByText(/slip\.pdf/)).toBeInTheDocument();
     expect(posted).toHaveLength(0);
 

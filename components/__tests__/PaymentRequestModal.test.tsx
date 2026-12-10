@@ -108,7 +108,8 @@ const drop = (input: HTMLInputElement, f: File) => {
 const filePicker = () => within(dialog()).getByLabelText("Choose files to attach");
 
 /** The dashed box behind the (invisible, overlaid) file input. */
-const dropZone = () => filePicker().parentElement!.querySelector(".border-dashed") as HTMLElement;
+/** The shared upload box (the user's design, 2026-12-10). */
+const dropZone = () => within(dialog()).getByRole("button", { name: "Upload an invoice" });
 
 const attach = (f: File) =>
   userEvent.upload(within(dialog()).getByLabelText("Choose files to attach"), f);
@@ -602,7 +603,7 @@ describe("the attachments", () => {
   it("invites a file, and names the control for a reader", () => {
     show();
 
-    expect(within(dialog()).getByText("Click or drag files here to upload")).toBeInTheDocument();
+    expect(within(dialog()).getByText("Upload an invoice")).toBeInTheDocument();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeInTheDocument();
   });
 
@@ -618,13 +619,12 @@ describe("the attachments", () => {
   it("is not red until Confirm has been tried", async () => {
     show();
 
-    expect(dropZone()).toHaveClass("border-border-input");
+    expect(dropZone()).not.toHaveClass("border-action-danger");
     expect(filePicker()).not.toHaveAttribute("aria-invalid");
 
     await userEvent.click(confirm());
 
     await waitFor(() => expect(dropZone()).toHaveClass("border-action-danger"));
-    expect(dropZone()).not.toHaveClass("border-border-input");
     expect(filePicker()).toHaveAttribute("aria-invalid", "true");
   });
 
@@ -648,7 +648,7 @@ describe("the attachments", () => {
 
     await attach(file("receipt.png", "image/png"));
 
-    await waitFor(() => expect(dropZone()).toHaveClass("border-border-input"));
+    await waitFor(() => expect(dropZone()).not.toHaveClass("border-action-danger"));
     expect(filePicker()).not.toHaveAttribute("aria-invalid");
   });
 

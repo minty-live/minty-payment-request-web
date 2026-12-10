@@ -82,6 +82,9 @@ export const ATTACHMENT_MIME_TYPES = [
 export const ATTACHMENT_ACCEPT =
   "image/jpeg,image/png,application/pdf,image/heic,image/heif,text/html,.jpg,.jpeg,.png,.pdf,.heic,.heif,.html,.htm";
 
+/** What an upload box says it takes (the user's design, 2026-12-10). */
+export const ATTACHMENT_FORMATS = "PDF, JPG, PNG, HEIC, HTML up to 10MB";
+
 export function isAllowedAttachment(file: File): boolean {
   return isAllowedFileType(file, ATTACHMENT_EXTENSIONS, ATTACHMENT_MIME_TYPES);
 }

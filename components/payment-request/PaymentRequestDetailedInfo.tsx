@@ -80,7 +80,7 @@ export const paymentRequestDetailDateTextInputClassError =
   "relative z-[1] box-border h-11 min-h-[44px] w-full rounded-2xl border border-action-danger bg-surface-card py-0 pl-3 pr-3 text-base text-text-primary placeholder:text-text-secondary focus:border-action-danger focus:outline-none focus:ring-2 focus:ring-action-danger/20 sm:min-h-11 sm:text-sm";
 
 const cancelButtonClass =
-  "box-border h-11 min-h-[44px] shrink-0 cursor-pointer rounded-lg border-2 border-action-secondary-border bg-surface-card px-4 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[44px] sm:px-5";
+  "box-border h-11 min-h-[44px] shrink-0 cursor-pointer rounded-lg border border-border-input bg-surface-card px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-50 sm:min-h-[44px] sm:px-5";
 
 const saveButtonClass =
   "box-border h-11 min-h-[44px] shrink-0 cursor-pointer rounded-lg border border-transparent bg-action-primary px-5 text-sm font-bold text-action-on-primary shadow-sm transition-colors hover:bg-action-primary-hover active:bg-action-primary-pressed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus disabled:cursor-not-allowed disabled:opacity-60 sm:min-h-[44px] sm:px-6";

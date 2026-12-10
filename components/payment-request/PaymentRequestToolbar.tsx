@@ -746,7 +746,7 @@ export function PaymentRequestToolbar({
                           <button
                             type="button"
                             onClick={onResetFilterDraft}
-                            className="box-border h-12 min-h-[48px] w-full min-w-0 flex-1 rounded-lg border-2 border-action-secondary-border bg-surface-card px-4 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected sm:h-11 sm:min-h-[44px]"
+                            className="box-border h-12 min-h-[48px] w-full min-w-0 flex-1 rounded-lg border border-border-input bg-surface-card px-4 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover sm:h-11 sm:min-h-[44px]"
                           >
                             Reset
                           </button>
