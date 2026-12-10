@@ -61,15 +61,6 @@ export type InvoiceSuggestions = {
  */
 export const SEVERAL_INVOICES = severalDocuments("invoice");
 
-/** Said with the line under a field outlined to check (the user, 2026-11-25). An inferred description
- * may also be a summary of listed items, so the line asks for a check, never says the items are
- * missing (the user, 2026-11-25). */
-export const INFERRED_DETAIL = "Compare the description with the invoice.";
-export const INFERRED_ACCOUNT_DETAIL = "Chosen to match the description.";
-/** The due date fell back to the invoice date (the user, 2026-11-27): the bill may show overdue. */
-export const DUE_FALLBACK_DETAIL =
-  "No due date on the invoice, so it's set to the invoice date. The bill may show as overdue once saved.";
-
 /** No rate for the invoice's currency (owner, 2026-11-19): the amount is the person's to type. */
 export function rateMissingText(currency: string, code: string | null | undefined): string {
   return code
@@ -101,25 +92,6 @@ export function readContact(values: InvoiceValues): NewContact | null {
   return !values.contact && read && values.contactInput.trim() === read.name ? read : null;
 }
 
-/**
- * Said with the supplier's suggested line when the invoice prints another name than the picked
- * supplier's (the user, 2026-11-23: "滬江 -> Wu Kong" - a wrong "similar" pick is easy to spot);
- * null when they are the same (case and outer spaces ignored).
- */
-export function readNameDetail(
-  readName: string | null | undefined,
-  supplier: string,
-): string | null {
-  const read = (readName ?? "").trim();
-  return read && read.toLowerCase() !== supplier.trim().toLowerCase()
-    ? `The invoice reads "${read}".`
-    : null;
-}
-
-/** Said with the supplier's suggested line while it is a new supplier (the user, 2026-11-23). */
-export const NEW_CONTACT_DETAIL =
-  "It isn't in your suppliers yet, so it's added when you save this payment.";
-
 export type InvoiceField =
   "supplier" | "invoiceDate" | "dueDate" | "amount" | "description" | "account";
 
@@ -134,13 +106,6 @@ export const INVOICE_LATCH = createReaderLatch("minty.prw.invoice-reader");
 // While reading: the shared reading cat's (2026-11-26).
 export const CLEAR_LABEL = "Clear the suggested value for this field";
 export const USE_LABEL = "Use the value from the invoice";
-
-/** The line under a suggested field: the medium band asks for the check more plainly. */
-export function suggestedText(band: Band): string {
-  return band === "medium"
-    ? "Suggested from the invoice. Check it before you submit."
-    : "Suggested from the invoice.";
-}
 
 export const EMPTY_INVOICE: InvoiceValues = {
   contact: "",
@@ -387,8 +352,9 @@ export function withInvoiceSuggestions(
     parts.push(rateMissingText(s.exchange_failed.currency, currency));
 
   // The outlines (the user, 2026-11-25): red where the read left a field empty (a warning only -
-  // nothing is blocked by it), orange "Please check" on an inferred description and its account,
-  // and on a supplier not on the list.
+  // nothing is blocked by it), orange on an inferred description and its account and on a due date
+  // that fell back to the invoice date. A supplier not on the list is teal like any suggestion (the
+  // user, 2026-12-10): it is created on save, so there is nothing to warn about.
   const empty = (
     [
       ["supplier", blank(values.contact) && blank(values.contactInput)],
@@ -404,7 +370,6 @@ export function withInvoiceSuggestions(
   const check: InvoiceField[] = [];
   if (s.description?.inferred) check.push("description", "account");
   if (s.due_date?.fallback && filled.includes("dueDate")) check.push("dueDate");
-  if (values.newContact && filled.includes("supplier")) check.push("supplier");
 
   return outlined(
     { ...state, values, marks, notes, detectedName, announcement: parts.join(" ") },

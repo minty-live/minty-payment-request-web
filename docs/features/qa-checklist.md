@@ -86,7 +86,7 @@ live account-code state and Publish writes a real Xero invoice when `E2E_XERO=1`
       links to each field; one refused field takes the focus itself. Messages read "The <field> is
       still empty. <Action> to continue." A screen reader hears "<Label> (required)".
 - [ ] Attaching a PDF/JPEG/PNG reads it: empty fields (and today's date / the default account,
-      untouched) fill as "Suggested from the invoice." with Clear; nothing typed is overwritten;
+      untouched) fill as "AI suggested. Please check." with Clear; nothing typed is overwritten;
       a failed read says "I couldn't read this invoice. Enter the details yourself."
 - [ ] Attachments accept pdf, jpg, png, html, xls(x); an added image is uploaded
       exactly as chosen (same size and type when opened again).

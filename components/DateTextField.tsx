@@ -15,6 +15,8 @@ export type DateTextFieldProps = {
   calendarAriaLabel: string;
   textInputClassName: string;
   calendarButtonClassName: string;
+  /** Drawn inside the field, above the native input (the reader's Confirm). */
+  children?: React.ReactNode;
 };
 
 export function DateTextField({
@@ -26,6 +28,7 @@ export function DateTextField({
   required = false,
   calendarAriaLabel,
   textInputClassName,
+  children,
   // Note: calendarButtonClassName remains in DateTextFieldProps for call-site
   // compatibility but is intentionally not destructured here — the whole field is
   // now the native date input's tap target, so a separate calendar button (and its
@@ -91,6 +94,7 @@ export function DateTextField({
       >
         {display || DATE_TEXT_PLACEHOLDER}
       </span>
+      {children}
     </div>
   );
 }

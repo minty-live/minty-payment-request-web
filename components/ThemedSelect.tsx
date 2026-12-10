@@ -1,7 +1,16 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 export type ThemedSelectOption = { value: string; label: string };
 
@@ -28,6 +37,11 @@ type ThemedSelectProps = {
   disabled?: boolean;
   /** Typable combobox: filter options as you type (e.g. long account code lists). */
   searchable?: boolean;
+  /**
+   * Drawn inside the box, between the text and the arrow (the reader's Confirm, the user
+   * 2026-12-10). Searchable split style only; a press on it never opens the list.
+   */
+  trailing?: ReactNode;
 };
 
 export function ThemedSelect({
@@ -47,6 +61,7 @@ export function ThemedSelect({
   required = false,
   disabled = false,
   searchable = false,
+  trailing = null,
 }: ThemedSelectProps) {
   /** Avoid uncontrolled→controlled warnings if parent ever passes undefined before data loads. */
   const selectedValue = value ?? "";
@@ -158,8 +173,15 @@ export function ThemedSelect({
 
   const inputDisplayValue = searchable && isOpen ? searchQuery : searchable ? closedInputValue : "";
 
+  // A press on `trailing` (the reader's Confirm) hands the keyboard back to the box: that focus is
+  // quiet - it never opens the list (the user, 2026-12-10).
+  const quietFocus = useRef(false);
   const handleSearchableFocus = useCallback(() => {
     if (disabled) return;
+    if (quietFocus.current) {
+      quietFocus.current = false;
+      return;
+    }
     setIsOpen(true);
     setSearchQuery(closedInputValue);
   }, [disabled, closedInputValue]);
@@ -319,6 +341,18 @@ export function ThemedSelect({
                 }}
               />
             </span>
+            {trailing ? (
+              <span
+                className="relative w-20 shrink-0"
+                onClickCapture={() => {
+                  quietFocus.current = true;
+                  // only the focus this press causes: never a later one
+                  window.setTimeout(() => (quietFocus.current = false), 0);
+                }}
+              >
+                {trailing}
+              </span>
+            ) : null}
             <span
               className={
                 plainChevron
