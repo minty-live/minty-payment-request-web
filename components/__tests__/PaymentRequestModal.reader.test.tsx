@@ -15,7 +15,6 @@ import { SUPPLIERS } from "@/lib/__fixtures__/contacts";
 import { entityBillAccount, entityBillAccounts } from "@/lib/__fixtures__/accounts";
 import { unsignedToken } from "@/lib/__fixtures__/tokens";
 import { setAuth } from "@/lib/auth";
-import { DUE_FALLBACK_DETAIL } from "@/lib/invoiceReader";
 import { INVOICE_LATCH } from "@/lib/invoiceReader";
 import { todayLocalISODate, formatIsoDateAsDdMmmYyyy } from "@/lib/dateDisplayFormat";
 import { photoQuality, SUGGESTED_RING } from "@minty/shared/reader";
@@ -153,16 +152,14 @@ describe("the invoice reader", () => {
     expect(byId("pr-description")).toHaveValue("Office chairs");
     expect(byId("pr-contact")).toHaveValue("ABC Furniture");
     expect(byId("pr-account")).toHaveValue("429 - General Expenses");
-    expect(byId("pr-amount")).toHaveAccessibleDescription("Suggested from the invoice.");
+    expect(byId("pr-amount")).toHaveAccessibleDescription("AI suggested. Please check.");
     expect(byId("pr-amount")).toHaveClass(...SUGGESTED_RING.split(" "));
-    expect(
-      within(dialog()).getAllByText("Suggested from the invoice. Check it before you submit."),
-    ).toHaveLength(1); // the medium-band account
+    // the user, 2026-12-10: every line, any band, says the same
+    expect(within(dialog()).getAllByText("AI suggested. Please check.")).toHaveLength(6);
     expect(screen.getByText(/Minty read the invoice and filled 6 fields/)).toBeInTheDocument();
   });
 
-  it("names what the invoice printed beside a supplier picked as similar, and only then", async () => {
-    // the user, 2026-11-23: "滬江 -> Wu Kong" - a wrong "similar" pick is easy to spot
+  it("says the phrase alone even when the invoice prints another name (the user, 2026-12-10)", async () => {
     const pick = (read_name: string) => ({
       ...READ,
       suggestions: {
@@ -174,11 +171,10 @@ describe("the invoice reader", () => {
     show();
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-contact")).toHaveValue("ABC Furniture"));
-    expect(
-      within(dialog()).getByText(
-        'Suggested from the invoice. The invoice reads "ABC 家具 Kowloon".',
-      ),
-    ).toBeInTheDocument();
+    expect(document.getElementById("pr-supplier-suggested")).toHaveTextContent(
+      /^AI suggested\. Please check\.$/,
+    );
+    expect(within(dialog()).queryByText(/The invoice reads/)).toBeNull();
   });
 
   it("says nothing more when the invoice prints the supplier's own name", async () => {
@@ -238,7 +234,7 @@ describe("the invoice reader", () => {
     await attachAndRead(pdf());
 
     await waitFor(() => expect(byId("pr-account")).toHaveValue("429 - General Expenses"));
-    const line = screen.getByText("Suggested from the invoice. Check it before you submit.");
+    const line = document.getElementById("pr-account-suggested")!;
     await userEvent.click(
       within(line.parentElement as HTMLElement).getByRole("button", {
         name: "Clear the suggested value for this field",
@@ -285,15 +281,14 @@ describe("the invoice reader", () => {
     show();
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-contact")).toHaveValue("Corner Bakery"));
-    // the user, 2026-11-25: a supplier not on the list is outlined orange, "Please check"
-    expect(byId("pr-contact")).toHaveClass("ring-status-warning-ink");
-    expect(
-      within(dialog()).getByText(
-        "Please check. It isn't in your suppliers yet, so it's added when you save this payment.",
-      ),
-    ).toBeInTheDocument();
-
-    await confirmAll(); // a new supplier is amber: the form's Confirm is refused until it is confirmed
+    // the user, 2026-12-10: a supplier not on the list is teal like any suggestion - it is created
+    // on save, so nothing to confirm and the form's Confirm goes straight through
+    expect(byId("pr-contact")).not.toHaveClass("ring-status-warning-ink");
+    expect(byId("pr-contact")).toHaveClass("ring-border-selected");
+    expect(document.getElementById("pr-supplier-suggested")).toHaveTextContent(
+      /^AI suggested\. Please check\.$/,
+    );
+    expect(within(dialog()).queryByRole("button", { name: "Confirm the supplier" })).toBeNull();
     await userEvent.click(submitButton());
 
     await waitFor(() => expect(seen.submits).toHaveLength(1));
@@ -369,7 +364,7 @@ describe("the invoice reader", () => {
     // the user, 2026-12-07: Minty scans in the preview's place; the drop zone is hidden and takes
     // no file meanwhile, and Read with Minty is disabled
     expect(within(dialog()).queryByTestId("file-preview-scroll")).toBeNull();
-    expect(within(dialog()).queryByText("Click or drag files here to upload")).toBeNull();
+    expect(within(dialog()).queryByText("Upload an invoice")).toBeNull();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeDisabled();
     expect(within(dialog()).getByRole("button", { name: "Read with Minty" })).toBeDisabled();
     answer(json(200, READ));
@@ -377,7 +372,7 @@ describe("the invoice reader", () => {
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
     expect(dialog().querySelector("video")).toBeNull();
     expect(within(dialog()).getByTestId("file-preview-scroll")).toBeInTheDocument();
-    expect(within(dialog()).getByText("Click or drag files here to upload")).toBeVisible();
+    expect(within(dialog()).getByText("Upload an invoice")).toBeVisible();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeEnabled();
   });
 
@@ -393,7 +388,7 @@ describe("the invoice reader", () => {
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
     // the same cat, in the preview's place (the user, 2026-12-07)
     expect(within(dialog()).queryByTestId("file-preview-scroll")).toBeNull();
-    expect(within(dialog()).queryByText("Click or drag files here to upload")).toBeNull();
+    expect(within(dialog()).queryByText("Upload an invoice")).toBeNull();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeDisabled();
   });
 
@@ -556,6 +551,29 @@ describe("confirming the reader's suggestions", () => {
     expect(within(dialog()).queryByRole("button", { name: "Confirm the description" })).toBeNull();
     expect(byId("pr-description")).toHaveFocus();
     expect(fieldButtons()).toHaveLength(1);
+  });
+
+  it("draws Confirm inside the box: the description's at its edge, the account's before its arrow (the user, 2026-12-10)", async () => {
+    await readAll();
+    const inside = within(dialog()).getByRole("button", { name: "Confirm the description" });
+    expect(inside.parentElement).toContainElement(byId("pr-description"));
+    expect(inside).toHaveClass("absolute", "right-3");
+    expect(byId("pr-description")).toHaveClass("pr-24");
+    const line = byId("pr-description-suggested").parentElement!.parentElement!.parentElement!;
+    expect(within(line).queryByRole("button", { name: /^Confirm/ })).toBeNull();
+    expect(within(line).getByRole("button", { name: /^Clear/ })).toBeInTheDocument();
+    // the account's too, in its box between the text and the arrow; its line keeps Clear only
+    const account = within(dialog()).getByRole("button", { name: "Confirm the account code" });
+    expect(byId("pr-account").parentElement!.parentElement).toContainElement(account);
+    const accountLine = byId("pr-account-suggested").parentElement!.parentElement!.parentElement!;
+    expect(within(accountLine).queryByRole("button", { name: /^Confirm/ })).toBeNull();
+    await userEvent.click(account);
+    // the keyboard goes back to the box, quietly: the list stays closed
+    expect(byId("pr-account")).toHaveFocus();
+    expect(byId("pr-account")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("listbox")).toBeNull();
+    expect(byId("pr-account")).toHaveValue("429 - General Expenses");
+    expect(within(dialog()).queryByRole("button", { name: "Confirm the account code" })).toBeNull();
   });
 
   it("Confirm with an amber suggestion not confirmed is refused; OK sends nothing and goes to it", async () => {
@@ -876,7 +894,7 @@ describe("an invoice in another currency", () => {
     // owner, 2026-11-23: the original amount and the rate follow the description
     expect(byId("pr-description")).toHaveValue("Office chairs (USD 12.34 @ 1 USD = 7.85 HKD)");
     expect(byId("pr-amount")).toHaveAccessibleDescription(
-      "Suggested from the invoice. Converted from USD\u00a012.34 at 1 USD = 7.85 HKD (13 Nov 2026 rate).",
+      "AI suggested. Please check. USD 12.34 converted at 1 USD = 7.85 HKD.",
     );
     // owner, 2026-11-23: the caution stays one sentence, no exchange-rate sentence
     expect(document.getElementById("pr-ai-caution")?.textContent).toBe(CAUTION);
@@ -933,7 +951,7 @@ describe("an invoice in another currency", () => {
     await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,345.60"));
     expect(byId("pr-description")).toHaveValue("Office chairs (PHP 10,000.00 @ 1 HKD = 7.43 PHP)");
     expect(byId("pr-amount")).toHaveAccessibleDescription(
-      "Suggested from the invoice. Converted from PHP 10,000.00 at 1 HKD = 7.43 PHP (13 Nov 2026 rate).",
+      "AI suggested. Please check. PHP 10,000.00 converted at 1 HKD = 7.43 PHP.",
     );
   });
 
@@ -1032,13 +1050,12 @@ describe("the outlines after a read (the user, 2026-11-25)", () => {
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-description")).toHaveValue("Office chairs"));
     expect(byId("pr-description")).toHaveClass("ring-status-warning-ink");
-    expect(
-      within(dialog()).getByText("Please check. Compare the description with the invoice."),
-    ).toBeInTheDocument();
+    expect(byId("pr-description")).toHaveAccessibleDescription("AI suggested. Please check.");
     expect(byId("pr-account").closest(".ring-status-warning-ink")).not.toBeNull(); // its box
-    expect(
-      within(dialog()).getByText("Please check. Chosen to match the description."),
-    ).toBeInTheDocument();
+    expect(document.getElementById("pr-account-suggested")).toHaveTextContent(
+      "AI suggested. Please check.",
+    );
+    expect(within(dialog()).queryByText(/Compare the description|Chosen to match/)).toBeNull();
     expect(byId("pr-amount")).toHaveClass("ring-border-selected");
   });
 
@@ -1058,7 +1075,10 @@ describe("the outlines after a read (the user, 2026-11-25)", () => {
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-due-date")).toHaveValue("2026-10-20"));
     expect(byId("pr-due-date").closest(".ring-status-warning-ink")).not.toBeNull();
-    expect(within(dialog()).getByText(`Please check. ${DUE_FALLBACK_DETAIL}`)).toBeInTheDocument();
+    expect(document.getElementById("pr-dueDate-suggested")).toHaveTextContent(
+      "AI suggested. Please check.",
+    );
+    expect(within(dialog()).queryByText(/No due date on the invoice/)).toBeNull();
   });
 
   it("a printed or terms due date keeps the suggested teal", async () => {
@@ -1067,7 +1087,7 @@ describe("the outlines after a read (the user, 2026-11-25)", () => {
     await attachAndRead(pdf());
     await waitFor(() => expect(byId("pr-amount")).toHaveClass("ring-border-selected"));
     expect(byId("pr-due-date").closest(".ring-status-warning-ink")).toBeNull();
-    expect(within(dialog()).queryByText(`Please check. ${DUE_FALLBACK_DETAIL}`)).toBeNull();
+    expect(within(dialog()).queryByText(/No due date on the invoice/)).toBeNull();
   });
 });
 
@@ -1156,5 +1176,43 @@ describe("a wrong or poor invoice is warned about, never refused (the user, 2026
     await attachAndRead(pdf());
     expect(await within(dialog()).findByText(BANK)).toBeInTheDocument();
     expect(within(dialog()).queryByText(FAILED)).toBeNull();
+  });
+});
+
+// The user's design, 2026-12-10: the shared upload box says what Minty does only while a file
+// attached now would be read; a file dropped on it is added and read like one picked.
+describe("the upload box", () => {
+  const MINTY = "Minty reads it and fills in the amount, supplier, dates and account code for you.";
+  const box = () => within(dialog()).getByRole("button", { name: "Upload an invoice" });
+
+  it("with the reader on: Minty's sentence, then Browse files and the formats", async () => {
+    serve();
+    show();
+    expect(await within(box()).findByText(MINTY)).toBeInTheDocument();
+    expect(box()).toHaveAccessibleDescription(
+      "Browse files or drag and drop · PDF, JPG, PNG, HEIC, HTML up to 10MB",
+    );
+  });
+
+  it.each([
+    ["switched off", { enabled: false }],
+    ["used up", { enabled: true, percent_left: 0, blocked: true }],
+  ])("with the reader %s: no Minty sentence", async (_, status) => {
+    serve({ status });
+    show();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+    expect(within(box()).getByText("Upload an invoice")).toBeInTheDocument();
+    expect(screen.queryByText(MINTY)).toBeNull();
+  });
+
+  it("a file dropped on it is added and read", async () => {
+    const seen = serve();
+    show();
+    await within(box()).findByText(MINTY);
+    fireEvent.drop(box(), { dataTransfer: { files: [pdf("dropped.pdf")], types: ["Files"] } });
+    expect(
+      await within(dialog()).findByRole("button", { name: "Preview dropped.pdf" }),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(seen.extracts).toHaveLength(1));
   });
 });

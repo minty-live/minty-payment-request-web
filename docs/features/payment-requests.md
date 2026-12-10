@@ -81,6 +81,22 @@ the API stores a photo as a 2048 px JPEG and any other file as uploaded (the use
 `ATTACHMENT_ACCEPT` / `isAllowedAttachment` from `lib/fileAttachmentPreview.ts`, so this
 modal, the upload-invoice modal and the bank-slip modal agree by construction.
 
+**The upload box (the user's design, 2026-12-10; "we need pettycash and prw consistent").** All
+three boxes - this modal's, Upload attachment's and Upload Bank Slip's - are `@minty/shared/ui`'s
+`UploadBox`, the same box as Petty Cash's receipt: light teal and dashed, a white tile with an
+upload arrow, the title ("Upload an invoice", "Upload attachments", "Upload bank slips"), then
+"Browse files or drag and drop · PDF, JPG, PNG, HEIC, HTML up to 10MB" (`ATTACHMENT_FORMATS`). Only
+this modal's adds "Minty reads it and fills in the amount, supplier, dates and account code for
+you." with a sparkle on the tile, and only while a file attached now would be read (switched on,
+not used up, not latched off); "Read with Minty" stays on the Uploaded files line. The whole box is
+the button and takes drops itself: a dropped file goes through the same size and type checks as a
+picked one (`addFiles` / `addStagedFiles`), and the hidden file input is the app's own. While
+Minty scans, only this modal's input stays in the page, disabled; the box is not drawn.
+**Outline buttons are grey** (same day): every secondary outline button - the modals' Cancel, the
+detail page's Cancel, the table's Upload, the column picker's and the filter panel's Reset - is
+white with a 1px `border-input` border and `text-primary` text, hover `state-hover`: the same roles
+as Petty Cash's. The selected status pill keeps its teal.
+
 **Phone camera and iPhone HEIC (the user, 2026-11-24).** No "Take photo" button: the `accept`
 list mixes images and PDF, so iOS's sheet offers Take Photo / Photo Library / Choose File and
 Android's chooser offers its camera; there is no `capture` (it would skip Files and PDFs). JPEG
@@ -136,8 +152,8 @@ reopened, or the read file's suggestions go (another file read, or that file rem
 **An invoice in another currency** (owner, 2026-11-19): the API converts the amount at Frankfurter's
 rate (minty-payment-request-api `docs/features/invoice-reader.md`), so it fills like any amount
 (an older API's unconverted foreign amount is still only offered in a note). Its line reads
-"Suggested from the invoice. Converted from USD 12.34 at 1 USD = 7.85 HKD (13 Nov 2026 rate)." (the rate as `rateText` writes it, owner 2026-11-24: "1 {stronger} = n {weaker}", 2 decimals rounded - "1 HKD = 7.43 PHP" for a peso invoice; plus
-", the last business day before ..." when a weekend or holiday moved the rate's day); the caution
+"AI suggested. Please check. USD 12.34 converted at 1 USD = 7.85 HKD." (the user, 2026-12-10:
+`convertedShortText`, no rate date; the rate as `rateText` writes it, owner 2026-11-24: "1 {stronger} = n {weaker}", 2 decimals rounded - "1 HKD = 7.43 PHP" for a peso invoice); the caution
 stays the one sentence. Draft and Confirm send `exchange` (`exchangeFields`) only while the amount
 still holds the converted figure; another amount drops it. The description gets the original amount and the rate after what was read (owner, 2026-11-23): "Office chairs (PHP 10,000.00 @ 1 HKD = 7.43 PHP)" (`@minty/shared`'s `exchangeNote`, owner's launch decisions), or that alone - only when this read's converted amount filled the Amount box, never over a typed description. No rate: the amount stays empty with "I
 couldn't get an exchange rate for TWD. Enter the amount in HKD." under it.
@@ -150,19 +166,21 @@ the file stays, and nothing is blocked; another read or file takes it away. **Th
 read** (the user, 2026-11-25; `@minty/shared` v0.38 `outlined`/`outlineRing`, set at the end of
 `withInvoiceSuggestions`): a field the read left empty is outlined red (`EMPTY_RING`) - a warning
 only (the Description included, never mandatory); a required field keeps its own red border and
-sentence instead. Orange (`CHECK_RING`), the line "Please check." in the warning ink: an inferred
-description ("Please check. Compare the description with the invoice." - it may be a summary of listed items) and its
-account ("Please check. Chosen to match the description."), and a supplier not on the list
-("Please check. It isn't in your suppliers yet, ..."), and a due date that fell back to the
-invoice date (`due_date.fallback`, the user's bill-date rules 2026-11-27: no due date and no
-payment terms printed; "Please check. No due date on the invoice, so it's set to the invoice
-date. The bill may show as overdue once saved." - `DUE_FALLBACK_DETAIL`). The API always fills
+sentence instead. Orange (`CHECK_RING`), the line in the warning ink: an inferred
+description and its account, and a due date that fell back to the invoice date (`due_date.fallback`,
+the user's bill-date rules 2026-11-27: no due date and no payment terms printed). The line is the
+same "AI suggested. Please check." as on teal (the user, 2026-12-10; the detail sentences - and
+the fallback's "may show as overdue" - are gone). A supplier not on the list is teal since
+2026-12-10. The API always fills
 the due date once it has an invoice date (printed, else invoice date + terms, else the invoice
 date); a period-only bill's invoice date is the period's last day. Other filled fields keep the teal ring.
 Typing takes a field's outline away; Clear its orange; another file all of them. **Confirm**
 (the owner, 2026-12-02; `@minty/shared` v0.46): an amber "Please check" line (the read is unsure;
 never a teal one) has Confirm in Clear's design - under the sentence on a phone, at the line's end
-from `sm` - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
+from `sm`; on the **text fields (invoice date, due date, amount, description) it sits inside the
+input** at its right edge (the user, 2026-12-10; `InFieldConfirm`, `DateTextField`'s `children`),
+and on the account code just left of its arrow (`ThemedSelect`'s `trailing`; the focus a press hands
+back never opens the list) - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
 value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed is
 **refused** (the user, 2026-12-07; until then a warning with Confirm anyway): "Confirm the
 suggestions", nothing sent: Go back goes to the first such field, and Confirm all (the user,
@@ -184,18 +202,16 @@ no-evidence line. Nothing is blocked.
   invoice and due dates, the amount (in the company currency's places), the description and the
   account (by code, from the select's options) - only an **empty** field, or one still at its
   **untouched default** (today's invoice date, the company's default account). Re-picking a
-  default counts as touching it. A filled field gets the teal ring and "Suggested from the
-  invoice." ("... Check it before you submit." for the medium band) with Clear; Clear puts a
+  default counts as touching it. A filled field gets the teal ring and "AI suggested. Please
+  check." (the user, 2026-12-10: every field, any band, teal or orange; `AI_SUGGESTED_CHECK`) with Clear; Clear puts a
   default back. Editing a field makes it the person's. A field holding the person's value keeps
   it, and the invoice's different reading is offered in a grey note with "Use the value from the
   invoice"; the low band only offers. An amount in another currency than the company's is only
-  offered. When the invoice prints another name than the picked supplier's (the API picks the same or
-  a similar one, the user 2026-11-23), the supplier's line adds it - "Suggested from the invoice.
-  The invoice reads "滬江"." (`readNameDetail`, from `read_name`) - so a wrong "similar" pick is
-  easy to spot. A supplier name that matches nobody goes into the supplier box. With the API's signed
+  offered. The supplier's line is the phrase alone, even when the invoice prints another name than the
+  picked supplier's (the user, 2026-12-10; the 2026-11-23 "The invoice reads ..." sentence is gone). A supplier name that matches nobody goes into the supplier box. With the API's signed
   `new_supplier_token` (the user, 2026-11-23) it is a new supplier:
-  - the box is ringed, and the line under it adds "It isn't in your suppliers yet, so it's added
-    when you save this payment.";
+  - the box is ringed teal with "AI suggested. Please check." (the user, 2026-12-10: no warning,
+    since it is created on save, and nothing to confirm);
   - it counts as the supplier for Confirm;
   - Save as Draft and Confirm send `new_contact_token` with its name, and the API adds the
     supplier with the bill (for anyone who may add a bill);

@@ -193,7 +193,7 @@ for (const size of [
     const amount = dialog.locator("#pr-amount");
     await expect(amount).toHaveValue("96.82");
     await expect(amount).toHaveAccessibleDescription(
-      "Suggested from the invoice. Converted from USD\u00a012.34 at 1 USD = 7.85 HKD (13 Nov 2026 rate).",
+      "AI suggested. Please check. USD\u00a012.34 converted at 1 USD = 7.85 HKD.",
     );
     const caution = dialog.locator("#pr-ai-caution");
     await expect(caution).toHaveText("AI suggestions may be inaccurate."); // one sentence (owner, 2026-11-23)
@@ -308,10 +308,10 @@ test("Minty scans in the preview's place for at least 3 seconds, then the fields
   await dialog.locator('input[type="file"]').first().setInputFiles(PDF);
   const scan = dialog.getByRole("status").filter({ hasText: "Minty is reading your invoice…" });
   await expect(scan).toBeVisible();
-  await expect(dialog.getByText("Click or drag files here to upload")).toBeHidden();
+  await expect(dialog.getByText("Upload an invoice")).toBeHidden();
   await expect(dialog.getByRole("button", { name: "Read with Minty" })).toBeDisabled();
   await expect(dialog.locator("#pr-amount")).toHaveValue("1,200.50", { timeout: 8000 });
   expect(Date.now() - started).toBeGreaterThanOrEqual(3000);
   await expect(scan).toHaveCount(0);
-  await expect(dialog.getByText("Click or drag files here to upload")).toBeVisible();
+  await expect(dialog.getByText("Upload an invoice")).toBeVisible();
 });

@@ -4,14 +4,18 @@ import { useRouter } from "next/navigation";
 import { createPortal } from "react-dom";
 import { useEffect, useId, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useAutoSaveDraft, type DraftOffer } from "@minty/shared/drafts";
-import { DraftRestore } from "@minty/shared/ui";
+import { DraftRestore, UploadBox } from "@minty/shared/ui";
 import { pushAppScrollLock } from "@/lib/appScrollRoot";
 import { getEntityIdSnapshot } from "@/lib/auth";
 import { currentDraftScope } from "@/lib/draftScope";
 import { useEntityCurrencyState } from "@/lib/entityCurrency";
 import { hubSettingsUrl } from "@/lib/mintyUrls";
 import { useClientValue } from "@/lib/useClientValue";
-import { isAllowedAttachment, ATTACHMENT_ACCEPT } from "@/lib/fileAttachmentPreview";
+import {
+  isAllowedAttachment,
+  ATTACHMENT_ACCEPT,
+  ATTACHMENT_FORMATS,
+} from "@/lib/fileAttachmentPreview";
 import {
   AttachmentFullScreenViewer,
   FilePreviewPane,
@@ -55,7 +59,8 @@ import { ConfirmDialog } from "@/components/payment-request/ConfirmDialog";
 import {
   cleared,
   AiCaution,
-  convertedText,
+  AI_SUGGESTED_CHECK,
+  convertedShortText,
   documentWarningText,
   photoQuality,
   photoQualityText,
@@ -77,7 +82,8 @@ import {
   readFailureText,
   outlineOf,
   outlineRing,
-  PLEASE_CHECK,
+  IN_FIELD_CONFIRM_PADDING,
+  InFieldConfirm,
   ReadingCat,
   readingCatSize,
   SuggestedLine,
@@ -95,16 +101,10 @@ import {
   INVOICE_LATCH,
   invoiceSpec,
   invoiceState,
-  DUE_FALLBACK_DETAIL,
-  INFERRED_ACCOUNT_DETAIL,
-  INFERRED_DETAIL,
-  NEW_CONTACT_DETAIL,
-  readNameDetail,
   readContact,
   showedAnything,
   rateMissingText,
   SEVERAL_INVOICES,
-  suggestedText,
   USE_LABEL,
   withInvoiceSuggestions,
   type InvoiceField,
@@ -151,6 +151,9 @@ const stagedEntry = (file: File): UploadedEntry => ({
 const ALLOWANCE_ID = "pr-ai-allowance";
 /** The second way into a read (the user, 2026-12-07), beside attaching in the zone. */
 const READ_WITH_MINTY = "Read with Minty";
+/** What the upload box says Minty does with an invoice, while it can read (the user's design, 2026-12-10). */
+const INVOICE_MINTY_TEXT =
+  "Minty reads it and fills in the amount, supplier, dates and account code for you.";
 const AI_CAUTION_ID = "pr-ai-caution";
 
 /**
@@ -570,7 +573,6 @@ export function PaymentRequestModal({
   const [exchange, setExchange] = useState<{ how: Exchange; converted: string } | null>(null);
   const [rateMissing, setRateMissing] = useState<string | null>(null);
   // the supplier's name as the last read invoice prints it, said beside the picked supplier
-  const [readName, setReadName] = useState<string | null>(null);
   // an invoice that isn't one record of a payment (owner, 2026-11-23): nothing filled, and the form
   // says why - a line under the upload, or an OK-only question for several invoices
   const [refused, setRefused] = useState<EvidenceRefusal | null>(null);
@@ -597,7 +599,6 @@ export function PaymentRequestModal({
       setExchange(
         how && suggestions.amount?.value ? { how, converted: suggestions.amount.value } : null,
       );
-      setReadName(suggestions.supplier?.read_name ?? null);
       const missing = exchangeFailedOf(suggestions);
       setRateMissing(missing);
       const showed = showedAnything(next) || missing !== null;
@@ -649,7 +650,6 @@ export function PaymentRequestModal({
     setAiFilled(false);
     setExchange(null);
     setRateMissing(null);
-    setReadName(null);
     applyReader(withoutSuggestions(readerNow(), invoiceSpec(latest.current.defaults)));
   };
   const clearSuggestion = (field: InvoiceField) =>
@@ -661,20 +661,36 @@ export function PaymentRequestModal({
     document.getElementById(SUGGESTED_INPUT[field])?.focus();
   };
 
-  const readSupplierDetail = readNameDetail(
-    readName,
-    contactsMap.get(contact)?.name ?? contactInput,
-  );
   // the conversion holds while the amount is still the converted figure
   const converted =
     exchange && exchangeKept(amount ?? "", exchange.converted) ? exchange.how : null;
 
+  // the user, 2026-12-10: Confirm sits inside the box - the account's just left of its arrow. (The
+  // supplier is never orange, so it has none.)
+  const confirmInField = (field: InvoiceField) =>
+    (field === "invoiceDate" ||
+      field === "dueDate" ||
+      field === "amount" ||
+      field === "description" ||
+      field === "account") &&
+    outlineOf(readerAux, field) === "check";
+  const inFieldConfirm = (field: InvoiceField) =>
+    confirmInField(field) ? (
+      <InFieldConfirm
+        onConfirm={() => confirmSuggestion(field)}
+        confirmLabel={`Confirm the ${FIELD_NAMES[field]}`}
+      />
+    ) : null;
+  const confirmPadding = (field: InvoiceField) =>
+    confirmInField(field) ? IN_FIELD_CONFIRM_PADDING : "pr-3";
+
   /** Under a reader field: the suggested line with Clear, or the note offering the invoice's reading. */
   const readerExtras = (field: InvoiceField) => {
     const band = readerAux.marks[field];
-    // the user, 2026-11-25: an inferred description and its account, or a new supplier - orange
+    // the user, 2026-11-25: an inferred description and its account, a fallback due date - orange
     const check = outlineOf(readerAux, field) === "check";
-    const said = check ? `${PLEASE_CHECK}.` : band ? suggestedText(band) : "";
+    // every line, teal or orange, says the same (the user, 2026-12-10)
+    const said = AI_SUGGESTED_CHECK;
     if (band)
       return (
         <SuggestedLine
@@ -682,24 +698,15 @@ export function PaymentRequestModal({
           tone={check ? "check" : "suggested"}
           text={
             field === "amount" && converted
-              ? `${said} ${convertedText(converted, entityCurrency).replace(/^c/, "C")}.`
-              : field === "supplier" && readContactNow
-                ? `${said} ${NEW_CONTACT_DETAIL}`
-                : field === "supplier" && contact && readSupplierDetail
-                  ? `${said} ${readSupplierDetail}`
-                  : check && field === "description"
-                    ? `${said} ${INFERRED_DETAIL}`
-                    : check && field === "account"
-                      ? `${said} ${INFERRED_ACCOUNT_DETAIL}`
-                      : check && field === "dueDate"
-                        ? `${said} ${DUE_FALLBACK_DETAIL}`
-                        : said
+              ? `${said} ${convertedShortText(converted, entityCurrency)}.`
+              : said
           }
           clearLabel={CLEAR_LABEL}
           onClear={() => clearSuggestion(field)}
           // only on an amber line, where the read is unsure (the owner, 2026-12-02)
           onConfirm={check ? () => confirmSuggestion(field) : undefined}
           confirmLabel={`Confirm the ${FIELD_NAMES[field]}`}
+          confirmInField={confirmInField(field)}
         />
       );
     const note = readerAux.notes[field];
@@ -804,7 +811,6 @@ export function PaymentRequestModal({
     setDocumentWarning(null);
     setExchange(null);
     setRateMissing(null);
-    setReadName(null);
     setBillNo("");
     setBillNoTouched(false);
     setDescription("");
@@ -834,9 +840,9 @@ export function PaymentRequestModal({
     }
   }, [open]);
 
-  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const list = e.target.files;
-    if (!list?.length) return;
+  /** Files picked or dropped on the box: checked, then added (and the newest readable one read). */
+  const addFiles = (list: File[]) => {
+    if (!list.length) return;
     const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10 MB
     const oversized = Array.from(list).filter((file) => file.size > MAX_FILE_SIZE);
     if (oversized.length > 0) {
@@ -844,7 +850,6 @@ export function PaymentRequestModal({
         ...prev,
         attachments: filesTooBig(oversized.map((f) => f.name)),
       }));
-      e.target.value = "";
       return;
     }
     const disallowed = Array.from(list).filter((file) => !isAllowedAttachment(file));
@@ -853,7 +858,6 @@ export function PaymentRequestModal({
         ...prev,
         attachments: filesNotOpenable(disallowed.map((f) => f.name)),
       }));
-      e.target.value = "";
       return;
     }
     // Staged and uploaded exactly as chosen: no shrinking, no conversion (owner, 2026-11-04).
@@ -862,7 +866,6 @@ export function PaymentRequestModal({
     setUploadedFiles((prev) => [...prev, ...added]);
     setPreviewFileId(added[added.length - 1]?.id ?? null);
     clearFieldError("attachments");
-    e.target.value = "";
     // The newest readable file just added is read at once (the user, 2026-11-26; it replaced the
     // owner's 2026-11-18 "Read invoice" press); the previous read's suggestions go (what was typed
     // stays). Used up or switched off: attached, not read. Before the status arrives: read then.
@@ -875,6 +878,11 @@ export function PaymentRequestModal({
       if (readerStatus === null) pendingRead.current = newest;
       else if (canRead(readerStatus) && !INVOICE_LATCH.readerOff()) startRead(newest);
     }
+  };
+
+  const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
+    addFiles(Array.from(e.target.files ?? []));
+    e.target.value = "";
   };
 
   const removeFile = (entryId: string) => {
@@ -1335,45 +1343,36 @@ export function PaymentRequestModal({
             </ul>
 
             {/* the drop zone is hidden while Minty scans (the user, 2026-12-07); its input stays in
-                the page, disabled, so no file is taken meanwhile */}
-            <div className={scanning ? "hidden" : "relative"}>
-              <input
-                ref={fileInputRef}
-                id="pr-attachments"
-                type="file"
-                className="absolute inset-0 z-20 h-full min-h-[156px] w-full cursor-pointer opacity-0 sm:min-h-[176px]"
-                multiple
-                accept={ATTACHMENT_ACCEPT}
-                onChange={handleFilesSelected}
-                aria-label="Choose files to attach"
-                aria-required="true"
-                aria-invalid={fieldErrors.attachments ? true : undefined}
-                aria-describedby={fieldErrors.attachments ? attachmentsErrorId : undefined}
-                disabled={scanning}
+                the page (outside the box), disabled, so no file is taken meanwhile. The shared upload
+                box (the user's design, 2026-12-10) says what Minty does only while a file attached
+                now would be read */}
+            <input
+              ref={fileInputRef}
+              id="pr-attachments"
+              type="file"
+              className="hidden"
+              multiple
+              accept={ATTACHMENT_ACCEPT}
+              onClick={(e) => e.stopPropagation()}
+              onChange={handleFilesSelected}
+              aria-label="Choose files to attach"
+              aria-required="true"
+              aria-invalid={fieldErrors.attachments ? true : undefined}
+              aria-describedby={fieldErrors.attachments ? attachmentsErrorId : undefined}
+              disabled={scanning}
+            />
+            {scanning ? null : (
+              <UploadBox
+                title="Upload an invoice"
+                mintyText={
+                  canRead(readerStatus) && !INVOICE_LATCH.readerOff() ? INVOICE_MINTY_TEXT : null
+                }
+                formats={ATTACHMENT_FORMATS}
+                invalid={Boolean(fieldErrors.attachments)}
+                onOpen={() => fileInputRef.current?.click()}
+                onDrop={addFiles}
               />
-              {scanning ? null : (
-                <div className="pointer-events-none">
-                  <div
-                    className={`flex min-h-[156px] flex-col items-center justify-center gap-3 overflow-visible rounded-lg border-2 border-dashed px-4 py-5 sm:min-h-[176px] sm:gap-4 sm:py-6 ${fieldErrors.attachments ? "border-action-danger bg-status-danger-bg" : "border-border-input bg-surface-sunk"}`}
-                  >
-                    <span
-                      className="material-symbols-outlined inline-block origin-center text-[48px] leading-none text-text-disabled [font-variation-settings:'FILL'_0,'wght'_400,'GRAD'_0,'opsz'_48] scale-[1.78] sm:text-[48px] sm:scale-[2.02]"
-                      aria-hidden
-                    >
-                      cloud_upload
-                    </span>
-                    <div className="flex flex-col items-center">
-                      <p className="px-2 text-center text-[14px] font-medium leading-tight text-text-secondary">
-                        Click or drag files here to upload
-                      </p>
-                      <p className="mt-1 px-2 text-center text-[12px] leading-tight text-text-disabled">
-                        PDF, JPEG, PNG, HEIC, HTML (Max 10MB)
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
+            )}
 
             {fieldErrors.attachments ? (
               <p
@@ -1499,7 +1498,9 @@ export function PaymentRequestModal({
                       ring("invoiceDate")
                     }
                     calendarButtonClassName="hidden"
-                  />
+                  >
+                    {inFieldConfirm("invoiceDate")}
+                  </DateTextField>
                   {fieldErrors.invoiceDate ? (
                     <p className="mt-1 text-xs text-status-danger-ink" role="alert">
                       {fieldErrors.invoiceDate}
@@ -1530,7 +1531,9 @@ export function PaymentRequestModal({
                       ring("dueDate")
                     }
                     calendarButtonClassName="hidden"
-                  />
+                  >
+                    {inFieldConfirm("dueDate")}
+                  </DateTextField>
                   {fieldErrors.dueDate ? (
                     <p className="mt-1 text-xs text-status-danger-ink" role="alert">
                       {fieldErrors.dueDate}
@@ -1562,21 +1565,26 @@ export function PaymentRequestModal({
                         ? "…"
                         : "—"}
                   </div>
-                  <input
-                    id="pr-amount"
-                    required
-                    {...amountInput}
-                    placeholder="0.00"
-                    aria-invalid={!!fieldErrors.amount}
-                    aria-describedby={describedBy("amount")}
-                    className={
-                      "box-border h-11 min-h-[44px] min-w-0 flex-1 rounded-l-none rounded-r-2xl border border-l-0 bg-surface-card px-3 text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 sm:min-h-11 sm:text-sm " +
-                      (fieldErrors.amount
-                        ? "border-action-danger focus:border-action-danger focus:ring-action-danger/20"
-                        : "border-border-input focus:border-border-focus focus:ring-border-focus/25") +
-                      ring("amount")
-                    }
-                  />
+                  <div className="relative min-w-0 flex-1">
+                    <input
+                      id="pr-amount"
+                      required
+                      {...amountInput}
+                      placeholder="0.00"
+                      aria-invalid={!!fieldErrors.amount}
+                      aria-describedby={describedBy("amount")}
+                      className={
+                        "box-border h-11 min-h-[44px] w-full min-w-0 rounded-l-none rounded-r-2xl border border-l-0 bg-surface-card pl-3 " +
+                        confirmPadding("amount") +
+                        " text-base text-text-primary placeholder:text-text-secondary focus:outline-none focus:ring-2 sm:min-h-11 sm:text-sm " +
+                        (fieldErrors.amount
+                          ? "border-action-danger focus:border-action-danger focus:ring-action-danger/20"
+                          : "border-border-input focus:border-border-focus focus:ring-border-focus/25") +
+                        ring("amount")
+                      }
+                    />
+                    {inFieldConfirm("amount")}
+                  </div>
                 </div>
                 {readerExtras("amount")}
                 {rateMissing && !(amount ?? "").trim() ? (
@@ -1616,21 +1624,26 @@ export function PaymentRequestModal({
 
               <div>
                 <FieldLabel htmlFor="pr-description">Description</FieldLabel>
-                <input
-                  id="pr-description"
-                  type="text"
-                  value={description ?? ""}
-                  onChange={(e) => {
-                    setDescription(e.target.value);
-                    readerEdit("description", { description: e.target.value });
-                  }}
-                  placeholder="Description (optional)"
-                  aria-describedby={describedBy("description")}
-                  className={
-                    "box-border h-11 min-h-[44px] w-full rounded-2xl border border-border-input bg-surface-card px-3 text-base text-text-primary placeholder:text-text-secondary focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-border-focus/25 sm:min-h-11 sm:text-sm" +
-                    ring("description")
-                  }
-                />
+                <div className="relative">
+                  <input
+                    id="pr-description"
+                    type="text"
+                    value={description ?? ""}
+                    onChange={(e) => {
+                      setDescription(e.target.value);
+                      readerEdit("description", { description: e.target.value });
+                    }}
+                    placeholder="Description (optional)"
+                    aria-describedby={describedBy("description")}
+                    className={
+                      "box-border h-11 min-h-[44px] w-full rounded-2xl border border-border-input bg-surface-card pl-3 " +
+                      confirmPadding("description") +
+                      " truncate text-base text-text-primary placeholder:text-text-secondary focus:border-border-focus focus:outline-none focus:ring-2 focus:ring-border-focus/25 sm:min-h-11 sm:text-sm" +
+                      ring("description")
+                    }
+                  />
+                  {inFieldConfirm("description")}
+                </div>
                 {readerExtras("description")}
               </div>
 
@@ -1688,6 +1701,7 @@ export function PaymentRequestModal({
                   triggerClassName={"!rounded-2xl" + ring("account")}
                   plainChevron
                   searchable
+                  trailing={inFieldConfirm("account")}
                 />
                 {fieldErrors.accountCode ? (
                   <p className="mt-1 text-xs text-status-danger-ink" role="alert">
@@ -1706,7 +1720,7 @@ export function PaymentRequestModal({
             <button
               type="button"
               onClick={handleCancel}
-              className="box-border h-12 min-h-[48px] min-w-0 flex-1 cursor-pointer rounded-lg border-2 border-action-secondary-border bg-surface-card px-3 text-sm font-semibold text-action-secondary-text transition-colors hover:bg-state-selected"
+              className="box-border h-12 min-h-[48px] min-w-0 flex-1 cursor-pointer rounded-lg border border-border-input bg-surface-card px-3 text-sm font-semibold text-text-primary transition-colors hover:bg-state-hover"
             >
               Cancel
             </button>
