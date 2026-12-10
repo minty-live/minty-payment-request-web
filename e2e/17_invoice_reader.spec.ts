@@ -275,22 +275,23 @@ for (const size of [
   });
 }
 
-// The user, 2026-12-07: "Read with Minty" on the Uploaded files line opens the same file picker,
-// and the invoice picked through it is added and read.
+// The user, 2026-12-10: no "Read with Minty" button (2026-12-07's); the box says Beta, and the
+// invoice picked through it is added and read.
 for (const size of [
   { width: 360, height: 740 },
   { width: 768, height: 1024 },
   { width: 1440, height: 900 },
 ]) {
-  test(`Read with Minty opens the file picker, and the invoice picked is read (${size.width}px)`, async ({
+  test(`the upload box says Beta, has no Read with Minty button, and reads what is picked (${size.width}px)`, async ({
     page,
   }) => {
     await page.setViewportSize(size);
     const { dialog, reads } = await openAddDialog(page, true);
-    const button = dialog.getByRole("button", { name: "Read with Minty" });
-    await expect(button).toBeVisible();
+    const box = dialog.getByRole("button", { name: "Upload an invoice" });
+    await expect(box.getByText("Beta")).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Read with Minty" })).toHaveCount(0);
     const chooser = page.waitForEvent("filechooser");
-    await button.click();
+    await box.click();
     await (await chooser).setFiles(PDF);
     await expect(dialog.locator("#pr-amount")).toHaveValue("1,200.50");
     expect(reads).toHaveLength(1);
@@ -309,7 +310,6 @@ test("Minty scans in the preview's place for at least 3 seconds, then the fields
   const scan = dialog.getByRole("status").filter({ hasText: "Minty is reading your invoice…" });
   await expect(scan).toBeVisible();
   await expect(dialog.getByText("Upload an invoice")).toBeHidden();
-  await expect(dialog.getByRole("button", { name: "Read with Minty" })).toBeDisabled();
   await expect(dialog.locator("#pr-amount")).toHaveValue("1,200.50", { timeout: 8000 });
   expect(Date.now() - started).toBeGreaterThanOrEqual(3000);
   await expect(scan).toHaveCount(0);

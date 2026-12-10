@@ -88,7 +88,9 @@ upload arrow, the title ("Upload an invoice", "Upload attachments", "Upload bank
 "Browse files or drag and drop · PDF, JPG, PNG, HEIC, HTML up to 10MB" (`ATTACHMENT_FORMATS`). Only
 this modal's adds "Minty reads it and fills in the amount, supplier, dates and account code for
 you." with a sparkle on the tile, and only while a file attached now would be read (switched on,
-not used up, not latched off); "Read with Minty" stays on the Uploaded files line. The whole box is
+not used up, not latched off); with it a **Beta** pill follows the title and the sparkle twinkles
+(`animate-minty-sparkle`, still under reduced motion; `@minty/shared` v0.64, the user, 2026-12-10,
+who removed the "Read with Minty" button on the Uploaded files line the same day). The whole box is
 the button and takes drops itself: a dropped file goes through the same size and type checks as a
 picked one (`addFiles` / `addStagedFiles`), and the hidden file input is the app's own. While
 Minty scans, only this modal's input stays in the page, disabled; the box is not drawn.
@@ -123,24 +125,20 @@ is never blocked.
 **The invoice reader** (owner, 2026-11-04; `lib/invoiceReader.ts` on `@minty/shared/reader`,
 the rules shared with Petty Cash's receipt reader; the API side is minty-payment-request-api's
 `docs/features/invoice-reader.md`). **Read on attaching** (the user, 2026-11-26; it replaced the
-owner's 2026-11-18 **Read invoice** press). **Two ways in** (the user, 2026-12-07): picking or
-dropping files in the zone, or **Read with Minty** at the end of the "Uploaded files" title line
-(`@minty/shared`'s `ReadButton`, drawn as onboarding's Auto Fill with its 4 s shimmer - none under
-reduced motion - and the Beta pill), which opens the zone's own file picker: the invoice picked is
-added to the list and read as one picked in the zone. Not drawn while the reader is off or its
-status unknown; disabled while a read runs, and once the allowance is used up with the reason as
-its description; on a phone it wraps under the title. The newest readable file of each
+owner's 2026-11-18 **Read invoice** press). **One way in**: picking or dropping files in the
+zone (2026-12-07's **Read with Minty** button went 2026-12-10; the box's Beta pill and twinkling
+sparkle say a file will be read). The newest readable file of each
 attach goes to `POST /bills/extract/` at once, when `GET /bills/extract/status/` (fetched as the
 dialog opens; a file attached before it answers is read when it does) says the reader is on and
 the company's allowance is not used up (`canRead`). Selecting a file in the list reads nothing;
 the same file is never read again (only a failure message's Try again, twice); a new file is (its
 predecessor's untouched suggestions go). An HTML file is never read. **The company's AI allowance** (its grants, shared with Petty Cash):
 nothing about how much is left is shown (the user, 2026-11-26); it is updated from each read's
-answer (`onStatus`), and used up, the button is disabled with the reason beside it, and
+answer (`onStatus`), and used up, the reason shows under the box, and
 `limit_reached` is not the failure line. A failed read uses none of it. While it reads, Minty
 scanning (the user, 2026-12-07: a 3 s silent loop, `public/reader/minty-scanning.*`; Minty at her
 laptop in the drop zone before) takes the PREVIEW area's place, the drop zone is hidden (its input
-disabled) and Read with Minty is disabled - "Minty is reading your invoice…" in a person's first
+disabled) - "Minty is reading your invoice…" in a person's first
 24 hours of reading, "Reading…" after - and the rest of the form stays usable. A read shows for
 at least 3 s (`@minty/shared`'s `MIN_READING_MS`): a faster answer fills the fields as the scan
 ends. **The caution** (owner,

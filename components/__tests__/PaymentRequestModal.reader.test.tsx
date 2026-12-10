@@ -362,11 +362,10 @@ describe("the invoice reader", () => {
     expect(await screen.findByText("Minty is reading your invoice…")).toBeInTheDocument();
     expect(dialog().querySelector("video")).not.toBeNull();
     // the user, 2026-12-07: Minty scans in the preview's place; the drop zone is hidden and takes
-    // no file meanwhile, and Read with Minty is disabled
+    // no file meanwhile
     expect(within(dialog()).queryByTestId("file-preview-scroll")).toBeNull();
     expect(within(dialog()).queryByText("Upload an invoice")).toBeNull();
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeDisabled();
-    expect(within(dialog()).getByRole("button", { name: "Read with Minty" })).toBeDisabled();
     answer(json(200, READ));
     await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
     expect(screen.queryByText("Minty is reading your invoice…")).toBeNull();
@@ -656,86 +655,6 @@ describe("confirming the reader's suggestions", () => {
     await readAll();
     await userEvent.click(within(dialog()).getByRole("button", { name: "Save as Draft" }));
     expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
-  });
-});
-
-// The user, 2026-12-07: two ways into a read - attach in the box (read at once), or press
-// "Read with Minty" on the Uploaded files line, which opens the same file picker.
-describe("Read with Minty", () => {
-  const readWithMinty = () => within(dialog()).queryByRole("button", { name: "Read with Minty" });
-  const picker = () =>
-    within(dialog()).getByLabelText("Choose files to attach") as HTMLInputElement;
-
-  it("sits on the Uploaded files line and opens the file picker", async () => {
-    serve();
-    show();
-    const button = await waitFor(() => {
-      const b = readWithMinty();
-      expect(b).not.toBeNull();
-      return b!;
-    });
-    expect(button).toHaveAttribute("type", "button");
-    const opened = vi.spyOn(picker(), "click");
-    await userEvent.click(button);
-    expect(opened).toHaveBeenCalledTimes(1);
-  });
-
-  it("an invoice picked through it is added and read; a second one is added and read too", async () => {
-    const seen = serve();
-    show();
-    await waitFor(() => expect(readWithMinty()).not.toBeNull());
-    await userEvent.click(readWithMinty()!);
-    await attach(pdf());
-    await waitFor(() => expect(byId("pr-amount")).toHaveValue("1,200.50"));
-    expect(seen.extracts).toHaveLength(1);
-
-    await waitFor(() => expect(readWithMinty()).toBeEnabled());
-    const opened = vi.spyOn(picker(), "click");
-    await userEvent.click(readWithMinty()!);
-    expect(opened).toHaveBeenCalledTimes(1);
-    await attach(pdf("second.pdf"));
-    await waitFor(() => expect(seen.extracts).toHaveLength(2));
-    expect(within(dialog()).getByText(/Uploaded files \(2\)/)).toBeInTheDocument();
-  });
-
-  it("is not there with the reader switched off", async () => {
-    serve({ enabled: false });
-    show();
-    await waitFor(() =>
-      expect(fetchMock.mock.calls.some(([u]) => String(u).includes("/bills/extract/status/"))).toBe(
-        true,
-      ),
-    );
-    expect(readWithMinty()).toBeNull();
-  });
-
-  it("is disabled once the allowance is used up, with the reason beside it", async () => {
-    serve({
-      status: {
-        enabled: true,
-        reads_used: null,
-        reads_limit: null,
-        reads_left: null,
-        percent_left: 0,
-        blocked: true,
-        resumes_at: null,
-      },
-    });
-    show();
-    await waitFor(() => expect(readWithMinty()).not.toBeNull());
-    expect(readWithMinty()).toBeDisabled();
-    expect(readWithMinty()).toHaveAccessibleDescription(/used its AI allowance/);
-  });
-
-  it("is disabled while an invoice is being read", async () => {
-    let answer: (r: Response) => void = () => undefined;
-    serve({ extract: () => new Promise<Response>((resolve) => (answer = resolve)) });
-    show();
-    await waitFor(() => expect(readWithMinty()).not.toBeNull());
-    await attach(pdf());
-    await waitFor(() => expect(readWithMinty()).toBeDisabled());
-    answer(json(200, READ));
-    await waitFor(() => expect(readWithMinty()).toBeEnabled());
   });
 });
 
@@ -1180,7 +1099,8 @@ describe("a wrong or poor invoice is warned about, never refused (the user, 2026
 });
 
 // The user's design, 2026-12-10: the shared upload box says what Minty does only while a file
-// attached now would be read; a file dropped on it is added and read like one picked.
+// attached now would be read, with Beta after its title (the "Read with Minty" button went the same
+// day); a file dropped on it is added and read like one picked.
 describe("the upload box", () => {
   const MINTY = "Minty reads it and fills in the amount, supplier, dates and account code for you.";
   const box = () => within(dialog()).getByRole("button", { name: "Upload an invoice" });
@@ -1189,6 +1109,8 @@ describe("the upload box", () => {
     serve();
     show();
     expect(await within(box()).findByText(MINTY)).toBeInTheDocument();
+    expect(within(box()).getByText("Beta")).toBeInTheDocument();
+    expect(within(dialog()).queryByRole("button", { name: "Read with Minty" })).toBeNull();
     expect(box()).toHaveAccessibleDescription(
       "Browse files or drag and drop · PDF, JPG, PNG, HEIC, HTML up to 10MB",
     );
@@ -1203,6 +1125,14 @@ describe("the upload box", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     expect(within(box()).getByText("Upload an invoice")).toBeInTheDocument();
     expect(screen.queryByText(MINTY)).toBeNull();
+    expect(within(box()).queryByText("Beta")).toBeNull();
+    expect(within(dialog()).queryByRole("button", { name: "Read with Minty" })).toBeNull();
+  });
+
+  it("used up: the reason is said under the box", async () => {
+    serve({ status: { enabled: true, percent_left: 0, blocked: true } });
+    show();
+    expect(await within(dialog()).findByText(/used its AI allowance/)).toBeInTheDocument();
   });
 
   it("a file dropped on it is added and read", async () => {

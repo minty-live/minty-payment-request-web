@@ -77,7 +77,6 @@ import {
   confirmed,
   ReaderNote,
   ReadFailedLine,
-  ReadButton,
   ReadFailedNotice,
   readFailureText,
   outlineOf,
@@ -149,8 +148,6 @@ const stagedEntry = (file: File): UploadedEntry => ({
 
 /** The reason nothing is read once the company's AI allowance is used up. */
 const ALLOWANCE_ID = "pr-ai-allowance";
-/** The second way into a read (the user, 2026-12-07), beside attaching in the zone. */
-const READ_WITH_MINTY = "Read with Minty";
 /** What the upload box says Minty does with an invoice, while it can read (the user's design, 2026-12-10). */
 const INVOICE_MINTY_TEXT =
   "Minty reads it and fills in the amount, supplier, dates and account code for you.";
@@ -1267,112 +1264,107 @@ export function PaymentRequestModal({
               )}
             </div>
 
-            {/* the title, then "Read with Minty" at the line's end (the user, 2026-12-07); on a narrow
-                phone the button wraps under the title */}
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-              <div className="flex min-w-0 items-baseline gap-3">
-                <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                  Uploaded files ({uploadedFiles.length})
-                  <RequiredMark />
-                </p>
-                {uploadedFiles.length > 0 ? (
-                  <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
-                    Click the file to preview
-                  </span>
-                ) : null}
+            {/* the title alone: 2026-12-07's "Read with Minty" button went (the user, 2026-12-10) -
+                the box below says Beta, and what is attached there is read */}
+            {/* the title, the files and the box in one block, 8px apart (as Petty Cash's receipt) */}
+            <div className="flex flex-col gap-2">
+              <div>
+                <div className="flex min-w-0 items-baseline gap-3">
+                  <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                    Uploaded files ({uploadedFiles.length})
+                    <RequiredMark />
+                  </p>
+                  {uploadedFiles.length > 0 ? (
+                    <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
+                      Click the file to preview
+                    </span>
+                  ) : null}
+                </div>
               </div>
-              {/* the second way into a read: the zone's own picker, so the invoice picked is added
-                  and read (the newest) as one picked in the zone is. Not while the reader is off or
-                  its status unknown; disabled while reading and once the allowance is used up. */}
-              {readerStatus?.enabled && !INVOICE_LATCH.readerOff() ? (
-                <ReadButton
-                  label={READ_WITH_MINTY}
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={scanning || Boolean(readerStatus.blocked)}
-                  describedBy={readerStatus.blocked ? ALLOWANCE_ID : undefined}
-                />
-              ) : null}
-            </div>
-            <ul className="flex flex-col gap-2">
-              {uploadedFiles.map(({ id, file }) => {
-                const { icon, iconClass } = fileIconInfo(file.name);
-                const selected = previewFileId === id;
-                return (
-                  <li
-                    key={id}
-                    className={
-                      "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
-                      (selected
-                        ? "border-border-selected ring-2 ring-border-selected/20"
-                        : "border-border-input")
-                    }
-                  >
-                    <button
-                      type="button"
-                      onClick={() => setPreviewFileId(id)}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
-                      aria-pressed={selected}
-                      aria-label={`Preview ${file.name}`}
-                    >
-                      <span
-                        className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
-                        aria-hidden
+              {/* no empty list: it would add a blank band above the box (2026-12-10) */}
+              {uploadedFiles.length === 0 ? null : (
+                <ul className="flex flex-col gap-2">
+                  {uploadedFiles.map(({ id, file }) => {
+                    const { icon, iconClass } = fileIconInfo(file.name);
+                    const selected = previewFileId === id;
+                    return (
+                      <li
+                        key={id}
+                        className={
+                          "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
+                          (selected
+                            ? "border-border-selected ring-2 ring-border-selected/20"
+                            : "border-border-input")
+                        }
                       >
-                        {icon}
-                      </span>
-                      <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
-                        {file.name}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => removeFile(id)}
-                      className="absolute right-2 top-1/2 flex h-8 w-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-state-hover hover:text-text-secondary sm:static sm:translate-y-0"
-                      aria-label={`Remove ${file.name}`}
-                    >
-                      <span
-                        className="material-symbols-outlined text-[20px] leading-none"
-                        aria-hidden
-                      >
-                        close
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
-            </ul>
+                        <button
+                          type="button"
+                          onClick={() => setPreviewFileId(id)}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
+                          aria-pressed={selected}
+                          aria-label={`Preview ${file.name}`}
+                        >
+                          <span
+                            className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
+                            aria-hidden
+                          >
+                            {icon}
+                          </span>
+                          <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
+                            {file.name}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(id)}
+                          className="absolute right-2 top-1/2 flex h-8 w-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-state-hover hover:text-text-secondary sm:static sm:translate-y-0"
+                          aria-label={`Remove ${file.name}`}
+                        >
+                          <span
+                            className="material-symbols-outlined text-[20px] leading-none"
+                            aria-hidden
+                          >
+                            close
+                          </span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
 
-            {/* the drop zone is hidden while Minty scans (the user, 2026-12-07); its input stays in
+              {/* the drop zone is hidden while Minty scans (the user, 2026-12-07); its input stays in
                 the page (outside the box), disabled, so no file is taken meanwhile. The shared upload
                 box (the user's design, 2026-12-10) says what Minty does only while a file attached
                 now would be read */}
-            <input
-              ref={fileInputRef}
-              id="pr-attachments"
-              type="file"
-              className="hidden"
-              multiple
-              accept={ATTACHMENT_ACCEPT}
-              onClick={(e) => e.stopPropagation()}
-              onChange={handleFilesSelected}
-              aria-label="Choose files to attach"
-              aria-required="true"
-              aria-invalid={fieldErrors.attachments ? true : undefined}
-              aria-describedby={fieldErrors.attachments ? attachmentsErrorId : undefined}
-              disabled={scanning}
-            />
-            {scanning ? null : (
-              <UploadBox
-                title="Upload an invoice"
-                mintyText={
-                  canRead(readerStatus) && !INVOICE_LATCH.readerOff() ? INVOICE_MINTY_TEXT : null
-                }
-                formats={ATTACHMENT_FORMATS}
-                invalid={Boolean(fieldErrors.attachments)}
-                onOpen={() => fileInputRef.current?.click()}
-                onDrop={addFiles}
+              <input
+                ref={fileInputRef}
+                id="pr-attachments"
+                type="file"
+                className="hidden"
+                multiple
+                accept={ATTACHMENT_ACCEPT}
+                onClick={(e) => e.stopPropagation()}
+                onChange={handleFilesSelected}
+                aria-label="Choose files to attach"
+                aria-required="true"
+                aria-invalid={fieldErrors.attachments ? true : undefined}
+                aria-describedby={fieldErrors.attachments ? attachmentsErrorId : undefined}
+                disabled={scanning}
               />
-            )}
+              {scanning ? null : (
+                <UploadBox
+                  title="Upload an invoice"
+                  mintyText={
+                    canRead(readerStatus) && !INVOICE_LATCH.readerOff() ? INVOICE_MINTY_TEXT : null
+                  }
+                  formats={ATTACHMENT_FORMATS}
+                  invalid={Boolean(fieldErrors.attachments)}
+                  onOpen={() => fileInputRef.current?.click()}
+                  onDrop={addFiles}
+                />
+              )}
+            </div>
 
             {fieldErrors.attachments ? (
               <p
@@ -1413,8 +1405,7 @@ export function PaymentRequestModal({
                 <ReadFailedLine key={id} text={photoQualityText(finding, file.name)} />
               ) : null;
             })}
-            {/* used up: the reason (nothing while there is room; the user, 2026-11-26), also beside
-                the disabled Read with Minty */}
+            {/* used up: the reason (nothing while there is room; the user, 2026-11-26) */}
             {(hasReadable || readerStatus?.enabled) && !INVOICE_LATCH.readerOff() ? (
               <AllowanceNote id={ALLOWANCE_ID} status={readerStatus} />
             ) : null}
