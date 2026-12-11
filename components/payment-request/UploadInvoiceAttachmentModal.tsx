@@ -230,7 +230,8 @@ export function UploadInvoiceAttachmentModal({
 
           {/* Vertical layout aligned with bank slip modal: preview → file list → dashed upload */}
           <div className="flex flex-col gap-6">
-            <div className="min-w-0">
+            {/* nothing to preview, no preview box (the user, 2026-12-11): empty, it hides */}
+            <div className="min-w-0 empty:hidden">
               {previewFile && previewObjectUrl ? (
                 <div className="flex flex-col">
                   <div className="flex gap-3 pb-2">
@@ -258,11 +259,7 @@ export function UploadInvoiceAttachmentModal({
                     <PreviewBlock {...fileToPreviewItem(previewFile, previewObjectUrl)} />
                   </div>
                 </div>
-              ) : (
-                <div className="flex min-h-[156px] items-center justify-center rounded-lg border-2 border-dashed border-border-input bg-surface-sunk px-4 text-center text-sm text-text-muted sm:min-h-[176px]">
-                  Pick a file and I&apos;ll show it here.
-                </div>
-              )}
+              ) : null}
             </div>
 
             <div className="min-w-0">

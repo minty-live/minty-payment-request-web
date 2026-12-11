@@ -230,7 +230,12 @@ no-evidence line. Nothing is blocked.
 - Tests: `components/__tests__/PaymentRequestModal.reader.test.tsx`.
 
 A staged file previews in place, and its top-right **View full** control opens the
-full-screen viewer over the dialog.
+full-screen viewer over the dialog. **With nothing to preview there is no preview box** (the user,
+2026-12-11): Add Payment, Upload Invoice Attachment and Upload Bank Slip drew an empty dashed box
+("Pick a file and I'll show it here.", "No bank slips here yet."); the preview's wrapper is now
+`empty:hidden`. A bank slip view with no slips and nothing to add still says "No bank slips added
+for these payments yet." In Upload Bank Slip the heading, files and box sit 8px apart in one block,
+as in Add Payment.
 
 **A file row's ×** (Add Payment's invoices, Upload Invoice Attachment, a bank slip's saved and
 staged files) is `components/payment-request/FileRowRemoveButton.tsx` (the user, 2026-12-11): a

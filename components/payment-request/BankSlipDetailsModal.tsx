@@ -819,7 +819,9 @@ export function BankSlipDetailsModal({
             </div>
           ) : null}
           <div className="flex flex-col gap-6">
-            <div className="min-w-0">
+            {/* nothing to preview while adding slips, no preview box (the user, 2026-12-11): empty,
+                it hides; a payment with no slips and nothing to add still says so */}
+            <div className="min-w-0 empty:hidden">
               {previewingStaged && stagedPreviewFile && stagedObjectUrl ? (
                 <StagedBankSlipInlinePreview
                   file={stagedPreviewFile}
@@ -847,138 +849,135 @@ export function BankSlipDetailsModal({
                 <div className="flex min-h-[156px] items-center justify-center rounded-lg border-2 border-dashed border-border-input bg-surface-sunk px-4 text-center text-sm text-text-muted sm:min-h-[176px]">
                   No bank slips added for these payments yet.
                 </div>
-              ) : (
-                <div className="flex min-h-[156px] items-center justify-center rounded-lg border-2 border-dashed border-border-input bg-surface-sunk px-4 text-center text-sm text-text-muted sm:min-h-[176px]">
-                  {showInlineUpload && files.length === 0 && stagedUploads.length === 0
-                    ? "No bank slips here yet."
-                    : "Pick a file and I'll show it here."}
-                </div>
-              )}
-            </div>
-
-            <div className="mb-2 flex items-baseline justify-between gap-3">
-              <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
-                Uploaded files ({totalListedFiles}){showInlineUpload ? <RequiredMark /> : null}
-              </p>
-              {totalListedFiles > 0 ? (
-                <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
-                  Click the file to preview
-                </span>
               ) : null}
             </div>
-            <ul className="flex flex-col gap-2">
-              {files.map((f) => {
-                const { icon, iconClass } = fileIconForName(f.name);
-                const selected = f.id === selectedFileId && selectedStagedId == null;
-                return (
-                  <li
-                    key={f.id}
-                    className={
-                      "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
-                      (selected
-                        ? "border-border-selected ring-2 ring-border-selected/20"
-                        : "border-border-input")
-                    }
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedFileId(f.id);
-                        setSelectedStagedId(null);
-                      }}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
-                      aria-pressed={selected}
-                      aria-label={`Preview ${f.name}`}
-                    >
-                      <span
-                        className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
-                        aria-hidden
-                      >
-                        {icon}
-                      </span>
-                      <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
-                        {f.name}
-                      </span>
-                    </button>
-                    {showRemoveOnRows ? (
-                      <FileRowRemoveButton
-                        label={`Delete ${f.name}`}
-                        onClick={() => {
-                          setDeleteError(null);
-                          setPendingDeleteFileId(f.id);
-                        }}
-                      />
-                    ) : null}
-                  </li>
-                );
-              })}
-              {stagedUploads.map(({ id, file }) => {
-                const { icon, iconClass } = fileIconForName(file.name);
-                const selected = selectedStagedId === id;
-                return (
-                  <li
-                    key={`staged-${id}`}
-                    className={
-                      "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
-                      (selected
-                        ? "border-border-selected ring-2 ring-border-selected/20"
-                        : "border-border-input")
-                    }
-                  >
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedStagedId(id);
-                        setSelectedFileId(null);
-                      }}
-                      className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
-                      aria-pressed={selected}
-                      aria-label={`Preview ${file.name}`}
-                    >
-                      <span
-                        className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
-                        aria-hidden
-                      >
-                        {icon}
-                      </span>
-                      <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
-                        {file.name}
-                      </span>
-                    </button>
-                    <FileRowRemoveButton
-                      label={`Remove ${file.name}`}
-                      onClick={() => removeStaged(id)}
-                    />
-                  </li>
-                );
-              })}
-            </ul>
 
-            {showInlineUpload ? (
-              <UploadBox
-                title="Upload bank slips"
-                formats={ATTACHMENT_FORMATS}
-                invalid={slipsMissing}
-                disabled={uploading}
-                onOpen={() => slipInputRef.current?.click()}
-                onDrop={addStagedFiles}
-              >
-                <input
-                  onClick={(e) => e.stopPropagation()}
-                  ref={slipInputRef}
-                  type="file"
-                  className="hidden"
-                  multiple
-                  accept={ATTACHMENT_ACCEPT}
-                  onChange={handleStagedFilesSelected}
+            {/* the title, the files and the box in one block, 8px apart (as Add Payment Request's) */}
+            <div className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-3">
+                <p className="min-w-0 text-[11px] font-semibold uppercase tracking-wide text-text-secondary">
+                  Uploaded files ({totalListedFiles}){showInlineUpload ? <RequiredMark /> : null}
+                </p>
+                {totalListedFiles > 0 ? (
+                  <span className="shrink-0 text-[10px] font-medium text-text-muted sm:text-[11px]">
+                    Click the file to preview
+                  </span>
+                ) : null}
+              </div>
+              <ul className="flex flex-col gap-2 empty:hidden">
+                {files.map((f) => {
+                  const { icon, iconClass } = fileIconForName(f.name);
+                  const selected = f.id === selectedFileId && selectedStagedId == null;
+                  return (
+                    <li
+                      key={f.id}
+                      className={
+                        "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
+                        (selected
+                          ? "border-border-selected ring-2 ring-border-selected/20"
+                          : "border-border-input")
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedFileId(f.id);
+                          setSelectedStagedId(null);
+                        }}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
+                        aria-pressed={selected}
+                        aria-label={`Preview ${f.name}`}
+                      >
+                        <span
+                          className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
+                          aria-hidden
+                        >
+                          {icon}
+                        </span>
+                        <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
+                          {f.name}
+                        </span>
+                      </button>
+                      {showRemoveOnRows ? (
+                        <FileRowRemoveButton
+                          label={`Delete ${f.name}`}
+                          onClick={() => {
+                            setDeleteError(null);
+                            setPendingDeleteFileId(f.id);
+                          }}
+                        />
+                      ) : null}
+                    </li>
+                  );
+                })}
+                {stagedUploads.map(({ id, file }) => {
+                  const { icon, iconClass } = fileIconForName(file.name);
+                  const selected = selectedStagedId === id;
+                  return (
+                    <li
+                      key={`staged-${id}`}
+                      className={
+                        "relative flex items-center justify-start rounded-lg border bg-surface-card px-3 py-2.5 pr-11 sm:gap-2 sm:pr-3 " +
+                        (selected
+                          ? "border-border-selected ring-2 ring-border-selected/20"
+                          : "border-border-input")
+                      }
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedStagedId(id);
+                          setSelectedFileId(null);
+                        }}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center justify-start gap-2 rounded-md text-left"
+                        aria-pressed={selected}
+                        aria-label={`Preview ${file.name}`}
+                      >
+                        <span
+                          className={`material-symbols-outlined shrink-0 text-[22px] leading-none sm:text-[26px] ${iconClass}`}
+                          aria-hidden
+                        >
+                          {icon}
+                        </span>
+                        <span className="min-w-0 break-words text-left text-sm leading-snug text-text-primary sm:flex-1 sm:truncate sm:leading-normal">
+                          {file.name}
+                        </span>
+                      </button>
+                      <FileRowRemoveButton
+                        label={`Remove ${file.name}`}
+                        onClick={() => removeStaged(id)}
+                      />
+                    </li>
+                  );
+                })}
+              </ul>
+
+              {showInlineUpload ? (
+                <UploadBox
+                  title="Upload bank slips"
+                  formats={ATTACHMENT_FORMATS}
+                  invalid={slipsMissing}
                   disabled={uploading}
-                  aria-label="Choose bank slips to attach"
-                  aria-required="true"
-                  aria-invalid={slipsMissing ? true : undefined}
-                  aria-describedby={uploadError ? uploadErrorId : undefined}
-                />
-              </UploadBox>
-            ) : null}
+                  onOpen={() => slipInputRef.current?.click()}
+                  onDrop={addStagedFiles}
+                >
+                  <input
+                    onClick={(e) => e.stopPropagation()}
+                    ref={slipInputRef}
+                    type="file"
+                    className="hidden"
+                    multiple
+                    accept={ATTACHMENT_ACCEPT}
+                    onChange={handleStagedFilesSelected}
+                    disabled={uploading}
+                    aria-label="Choose bank slips to attach"
+                    aria-required="true"
+                    aria-invalid={slipsMissing ? true : undefined}
+                    aria-describedby={uploadError ? uploadErrorId : undefined}
+                  />
+                </UploadBox>
+              ) : null}
+            </div>
           </div>
         </div>
 

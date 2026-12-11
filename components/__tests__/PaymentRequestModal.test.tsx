@@ -607,6 +607,14 @@ describe("the attachments", () => {
     expect(within(dialog()).getByLabelText("Choose files to attach")).toBeInTheDocument();
   });
 
+  // The user, 2026-12-11: no empty preview box until there is a file to show.
+  it("draws no preview until a file is attached, then previews it", async () => {
+    show();
+    expect(within(dialog()).queryByText(/show it here/)).toBeNull();
+    await attach(file("receipt.png", "image/png"));
+    expect(await findPane()).toBeInTheDocument();
+  });
+
   // The upload is mandatory, and it used to say so only after Confirm. The marker goes up
   // front; the red border waits for a failed Confirm, like every other field here.
   it("says it is mandatory before anything is attempted", () => {

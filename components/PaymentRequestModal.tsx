@@ -1240,7 +1240,8 @@ export function PaymentRequestModal({
               onRestore={restoreDraft}
               clearRef={draftClearRef}
             />
-            <div className="min-w-0">
+            {/* nothing to preview, no preview box (the user, 2026-12-11): empty, it hides */}
+            <div className="min-w-0 empty:hidden">
               {scanning ? (
                 <ReadingCat
                   size={readingCatSize(readerStatus)}
@@ -1259,11 +1260,7 @@ export function PaymentRequestModal({
                 <div className="flex min-h-[156px] items-center justify-center rounded-lg border-2 border-dashed border-border-input bg-surface-sunk px-4 text-center text-sm text-text-muted sm:min-h-[176px]">
                   Loading preview…
                 </div>
-              ) : (
-                <div className="flex min-h-[156px] items-center justify-center rounded-lg border-2 border-dashed border-border-input bg-surface-sunk px-4 text-center text-sm text-text-muted sm:min-h-[176px]">
-                  Pick a file and I&apos;ll show it here.
-                </div>
-              )}
+              ) : null}
             </div>
 
             {/* the title alone: 2026-12-07's "Read with Minty" button went (the user, 2026-12-10) -
