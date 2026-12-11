@@ -1,5 +1,6 @@
 import {
   ApiError,
+  contactArchivedOf,
   isXeroAuthError,
   publishBill,
   XERO_RECONNECT_MESSAGE,
@@ -15,7 +16,8 @@ import {
  * - `restored` - the archived suppliers those publishes restored first (the owner, 2026-12-02), each
  *   once however many bills share it;
  * - `failed` - any refusal, with the API's own sentence (a Xero sign-in problem reads as the
- *   reconnect sentence, as on a single bill).
+ *   reconnect sentence, as on a single bill; a supplier archived in Xero - 409 `contact_archived`,
+ *   the user 2026-12-11 - its sentence naming the supplier, which the one summary toast says).
  */
 export type BulkPublishResult = {
   published: string[];
@@ -50,9 +52,7 @@ export async function publishEach(
       id,
       message: isXeroAuthError(err)
         ? XERO_RECONNECT_MESSAGE
-        : err instanceof ApiError
-          ? err.message
-          : NOT_SENT,
+        : (contactArchivedOf(err)?.sentence ?? (err instanceof ApiError ? err.message : NOT_SENT)),
     });
   });
   return result;

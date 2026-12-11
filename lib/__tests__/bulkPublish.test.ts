@@ -36,6 +36,20 @@ describe("publishEach", () => {
     expect(result.published).toEqual(["a", "b"]);
   });
 
+  it("keeps the archived-in-Xero sentence, naming the supplier (the user, 2026-12-11)", async () => {
+    const sentence =
+      "Kee Wah is archived in Xero, so this wasn't published. Restore it in Xero, or pick another contact, then publish again.";
+    const result = await publishEach(["a"], async () => {
+      throw new ApiError(409, "scrubbed", sentence, {
+        detail: sentence,
+        code: "contact_archived",
+        contact: { id: "c-kee", name: "Kee Wah" },
+      });
+    });
+
+    expect(result.failed).toEqual([{ id: "a", message: sentence }]);
+  });
+
   it("says the reconnect sentence for a Xero sign-in problem, and its own for a network one", async () => {
     const result = await publishEach(["a", "b"], async (id) => {
       throw id === "a"

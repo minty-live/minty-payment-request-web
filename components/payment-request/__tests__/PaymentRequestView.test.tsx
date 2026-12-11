@@ -444,7 +444,33 @@ describe("bulk Publish", () => {
       ),
     ).toBeInTheDocument();
     expect(published.sort()).toEqual(["b-kee", "b-lee", "b-sam"]);
-    expect(screen.queryByRole("dialog", { name: "A contact is archived in Xero" })).toBeNull();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+  });
+
+  it("a supplier archived in Xero is named in the one summary toast, with no dialog", async () => {
+    // the user, 2026-12-11: the bill is refused (409 contact_archived); the others still publish
+    const archived =
+      "Kee Wah is archived in Xero, so this wasn't published. Restore it in Xero, or pick another contact, then publish again.";
+    serve({
+      pages: [[KEE, SAM, LEE]],
+      route: (path, init) => {
+        if (/\/bills\/b-kee\/publish\/$/.test(path) && init?.method === "POST")
+          return answer(409, {
+            detail: archived,
+            code: "contact_archived",
+            contact: { id: "mc-kee", name: "Kee Wah" },
+          });
+        if (/\/publish\/$/.test(path) && init?.method === "POST") return answer(200, SAM);
+        return undefined;
+      },
+    });
+    show();
+    await publishThree();
+
+    expect(
+      await screen.findByText(`1 payment request wasn't published. ${archived}`),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
   });
 
   it("a name clash stops only that bill, with the API's sentence", async () => {

@@ -991,10 +991,35 @@ export function createEntityBillContact(payload: { name: string }): Promise<Enti
 
 /**
  * A supplier the publish restored before sending (the owner, 2026-12-02 - replaces the decisions doc's
- * C4 question): archived in Minty it is active again, archived in Xero it is set ACTIVE there, and
- * the publish goes on. Nothing is asked.
+ * C4 question): archived in Minty only, it is active again and the publish goes on. Nothing is asked.
+ * One archived in Xero is refused instead (`contactArchivedOf`, the user 2026-12-11).
  */
 export type RestoredContact = { id: string; name: string };
+
+/** The publish refusal's `code` when the bill's supplier is archived in Xero (the user, 2026-12-11). */
+export const CONTACT_ARCHIVED = "contact_archived";
+
+/**
+ * The bill's supplier is archived in Xero (the user, 2026-12-11): the publish answers 409
+ * `{detail, code: "contact_archived", contact: {id, name}}` and sends nothing - the API's sentence and
+ * the supplier, or null for any other error. The page shows the sentence in a one-button dialog.
+ */
+export function contactArchivedOf(
+  err: unknown,
+): { sentence: string; contact: RestoredContact | null } | null {
+  if (!(err instanceof ApiError) || err.status !== 409) return null;
+  const body = err.body as
+    { detail?: unknown; code?: unknown; contact?: unknown } | null | undefined;
+  if (body?.code !== CONTACT_ARCHIVED) return null;
+  const contact = body.contact as Partial<RestoredContact> | null | undefined;
+  return {
+    sentence: typeof body.detail === "string" ? body.detail : err.message,
+    contact:
+      typeof contact?.id === "string" && typeof contact.name === "string"
+        ? { id: contact.id, name: contact.name }
+        : null,
+  };
+}
 
 /** `POST /bills/{id}/publish/`'s answer. */
 export type PublishedBill = BillDetail & { restored_contacts?: RestoredContact[] };
