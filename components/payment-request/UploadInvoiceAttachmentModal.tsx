@@ -19,6 +19,7 @@ import {
   ViewFullButton,
 } from "@/lib/filePreview";
 import { filesNotOpenable, filesTooBig } from "@/lib/formMessages";
+import { FileRowRemoveButton } from "@/components/payment-request/FileRowRemoveButton";
 
 export type UploadInvoiceAttachmentModalProps = {
   open: boolean;
@@ -308,19 +309,10 @@ export function UploadInvoiceAttachmentModal({
                           {file.name}
                         </span>
                       </button>
-                      <button
-                        type="button"
+                      <FileRowRemoveButton
+                        label={"Remove " + file.name}
                         onClick={() => removeFile(id)}
-                        className="absolute right-2 top-1/2 flex h-8 w-8 shrink-0 -translate-y-1/2 cursor-pointer items-center justify-center rounded-md text-text-muted transition-colors hover:bg-state-hover hover:text-text-secondary sm:static sm:translate-y-0"
-                        aria-label={"Remove " + file.name}
-                      >
-                        <span
-                          className="material-symbols-outlined text-[20px] leading-none"
-                          aria-hidden
-                        >
-                          close
-                        </span>
-                      </button>
+                      />
                     </li>
                   );
                 })}

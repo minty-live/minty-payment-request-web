@@ -31,6 +31,7 @@ import {
 } from "@/lib/filePreview";
 import { AttachmentDeleteConfirmModal } from "./AttachmentDeleteConfirmModal";
 import { filesNotOpenable, filesTooBig } from "@/lib/formMessages";
+import { FileRowRemoveButton } from "@/components/payment-request/FileRowRemoveButton";
 
 export type BankSlipFileRef = { id: string; name: string };
 
@@ -900,22 +901,13 @@ export function BankSlipDetailsModal({
                       </span>
                     </button>
                     {showRemoveOnRows ? (
-                      <button
-                        type="button"
+                      <FileRowRemoveButton
+                        label={`Delete ${f.name}`}
                         onClick={() => {
                           setDeleteError(null);
                           setPendingDeleteFileId(f.id);
                         }}
-                        className="absolute right-2 top-1/2 flex h-8 w-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-state-hover hover:text-text-secondary sm:static sm:translate-y-0"
-                        aria-label={`Delete ${f.name}`}
-                      >
-                        <span
-                          className="material-symbols-outlined text-[20px] leading-none"
-                          aria-hidden
-                        >
-                          close
-                        </span>
-                      </button>
+                      />
                     ) : null}
                   </li>
                 );
@@ -953,19 +945,10 @@ export function BankSlipDetailsModal({
                         {file.name}
                       </span>
                     </button>
-                    <button
-                      type="button"
+                    <FileRowRemoveButton
+                      label={`Remove ${file.name}`}
                       onClick={() => removeStaged(id)}
-                      className="absolute right-2 top-1/2 flex h-8 w-8 shrink-0 -translate-y-1/2 items-center justify-center rounded-md text-text-muted transition-colors hover:bg-state-hover hover:text-text-secondary sm:static sm:translate-y-0"
-                      aria-label={`Remove ${file.name}`}
-                    >
-                      <span
-                        className="material-symbols-outlined text-[20px] leading-none"
-                        aria-hidden
-                      >
-                        close
-                      </span>
-                    </button>
+                    />
                   </li>
                 );
               })}

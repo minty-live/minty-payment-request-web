@@ -232,6 +232,12 @@ no-evidence line. Nothing is blocked.
 A staged file previews in place, and its top-right **View full** control opens the
 full-screen viewer over the dialog.
 
+**A file row's ×** (Add Payment's invoices, Upload Invoice Attachment, a bank slip's saved and
+staged files) is `components/payment-request/FileRowRemoveButton.tsx` (the user, 2026-12-11): a
+20px `close` in a 32px square, inside a 44x44 tap area (it was a 32px button); no background until hovered, then a grey square.
+The square sits where it always did - 8px from the row's right edge - and rows keep their height.
+Petty Cash's receipt row draws the same ×.
+
 ### Required fields
 
 **A mandatory field says so before anything is attempted**: a red `*` on its label from the
