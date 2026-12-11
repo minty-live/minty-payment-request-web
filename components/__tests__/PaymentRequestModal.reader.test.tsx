@@ -597,19 +597,16 @@ describe("confirming the reader's suggestions", () => {
     expect(seen.submits).toEqual([]);
   });
 
-  it("Confirm all confirms every amber suggestion and sends nothing; the next Confirm sends once", async () => {
+  it("Confirm all confirms every amber suggestion and sends the request in the same press", async () => {
     const seen = await readAll();
     expect(fieldButtons().length).toBeGreaterThan(0);
     await userEvent.click(submitButton());
 
     const ask = await screen.findByRole("alertdialog", { name: WARNING });
+    expect(seen.submits).toEqual([]);
     await userEvent.click(within(ask).getByRole("button", { name: "Confirm all" }));
 
-    expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
-    expect(fieldButtons()).toHaveLength(0);
-    expect(seen.submits).toEqual([]); // the person presses Confirm themselves
-
-    await userEvent.click(submitButton());
+    // no second Confirm (the user, 2026-12-11)
     await waitFor(() => expect(seen.submits).toHaveLength(1));
     expect(screen.queryByRole("alertdialog", { name: WARNING })).toBeNull();
   });

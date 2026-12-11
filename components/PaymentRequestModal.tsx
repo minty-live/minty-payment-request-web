@@ -1075,7 +1075,8 @@ export function PaymentRequestModal({
     onClose();
   };
 
-  const handleConfirm = async () => {
+  // `suggestionsConfirmed`: the refusal's Confirm all has just confirmed them (not yet rendered)
+  const handleConfirm = async ({ suggestionsConfirmed = false } = {}) => {
     const confirmDuplicate = duplicates.confirmed();
     if (currencyBlocked) return;
     cancelRead();
@@ -1099,7 +1100,7 @@ export function PaymentRequestModal({
     setFormError(null);
     if (confirmSubmitting) return;
     // amber suggestions not confirmed: refused, every time (the user, 2026-12-07); a draft never is
-    const open = unconfirmed(readerAux, SUGGESTED_ORDER);
+    const open = suggestionsConfirmed ? [] : unconfirmed(readerAux, SUGGESTED_ORDER);
     if (open.length > 0) {
       setUnconfirmedAsk(open);
       return;
@@ -1182,7 +1183,7 @@ export function PaymentRequestModal({
   if (!open) return null;
 
   // the refusal on Confirm while amber suggestions are not confirmed (the user, 2026-12-07; Go back /
-  // Confirm all since 2026-12-09)
+  // Confirm all since 2026-12-09, Confirm all sends since 12-11)
   const askWords = unconfirmedAsk
     ? unconfirmedWarning(
         "invoice",
@@ -1754,11 +1755,12 @@ export function PaymentRequestModal({
           if (first) document.getElementById(SUGGESTED_INPUT[first])?.focus();
         }}
         onConfirm={() => {
-          // every field it names is confirmed; nothing is sent - the person presses Confirm again
-          // (the user, 2026-12-09)
+          // every field it names is confirmed and the request is sent in the same press (the user,
+          // 2026-12-11; a second Confirm from 2026-12-09); confirming changes no value
           const fields = unconfirmedAsk ?? [];
           setUnconfirmedAsk(null);
           applyReader(fields.reduce((next, field) => confirmed(next, field), readerNow()));
+          void handleConfirm({ suggestionsConfirmed: true });
         }}
       >
         {askWords?.text}
