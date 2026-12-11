@@ -57,7 +57,6 @@ import {
 import { useAmountInput } from "@minty/shared/amountInput";
 import { ConfirmDialog } from "@/components/payment-request/ConfirmDialog";
 import {
-  cleared,
   AiCaution,
   AI_SUGGESTED_CHECK,
   convertedShortText,
@@ -94,7 +93,6 @@ import {
   withoutSuggestions,
 } from "@minty/shared/reader";
 import {
-  CLEAR_LABEL,
   edited,
   FIELD_NAMES,
   INVOICE_LATCH,
@@ -650,8 +648,6 @@ export function PaymentRequestModal({
     setRateMissing(null);
     applyReader(withoutSuggestions(readerNow(), invoiceSpec(latest.current.defaults)));
   };
-  const clearSuggestion = (field: InvoiceField) =>
-    applyReader(cleared(readerNow(), field, invoiceSpec(latest.current.defaults)));
   const takeSuggestion = (field: InvoiceField) => applyReader(usedNote(readerNow(), field));
   const confirmSuggestion = (field: InvoiceField) => {
     applyReader(confirmed(readerNow(), field));
@@ -699,8 +695,6 @@ export function PaymentRequestModal({
               ? `${said} ${convertedShortText(converted, entityCurrency)}.`
               : said
           }
-          clearLabel={CLEAR_LABEL}
-          onClear={() => clearSuggestion(field)}
           // only on an amber line, where the read is unsure (the owner, 2026-12-02)
           onConfirm={check ? () => confirmSuggestion(field) : undefined}
           confirmLabel={`Confirm the ${FIELD_NAMES[field]}`}

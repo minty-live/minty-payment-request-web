@@ -221,7 +221,7 @@ describe("the invoice reader", () => {
     expect(byId("pr-invoice-date").value).toBe("2026-10-20");
   });
 
-  it("the account starts empty (no default code), the invoice fills it, and Clear empties it", async () => {
+  it("the account starts empty (no default code), the invoice fills it, and its line has no Clear (the user, 2026-12-11)", async () => {
     serve({
       accounts: [
         entityBillAccount({ code: "200", name: "Sales", active: true }, 0),
@@ -235,12 +235,8 @@ describe("the invoice reader", () => {
 
     await waitFor(() => expect(byId("pr-account")).toHaveValue("429 - General Expenses"));
     const line = document.getElementById("pr-account-suggested")!;
-    await userEvent.click(
-      within(line.parentElement as HTMLElement).getByRole("button", {
-        name: "Clear the suggested value for this field",
-      }),
-    );
-    expect(byId("pr-account")).toHaveValue("");
+    expect(line).toHaveTextContent("AI suggested. Please check.");
+    expect(screen.queryByRole("button", { name: /Clear/ })).toBeNull();
   });
 
   it("Confirm sends what the form shows, the suggested supplier by its Xero id", async () => {
@@ -556,12 +552,13 @@ describe("confirming the reader's suggestions", () => {
     await readAll();
     const inside = within(dialog()).getByRole("button", { name: "Confirm the description" });
     expect(inside.parentElement).toContainElement(byId("pr-description"));
-    expect(inside).toHaveClass("absolute", "right-3");
+    expect(inside).toHaveClass("absolute", "right-2", "rounded-full", "border");
+    expect(inside).not.toHaveClass("underline");
     expect(byId("pr-description")).toHaveClass("pr-24");
     const line = byId("pr-description-suggested").parentElement!.parentElement!.parentElement!;
     expect(within(line).queryByRole("button", { name: /^Confirm/ })).toBeNull();
-    expect(within(line).getByRole("button", { name: /^Clear/ })).toBeInTheDocument();
-    // the account's too, in its box between the text and the arrow; its line keeps Clear only
+    expect(within(line).queryByRole("button")).toBeNull();
+    // the account's too, in its box between the text and the arrow; its line the sentence alone
     const account = within(dialog()).getByRole("button", { name: "Confirm the account code" });
     expect(byId("pr-account").parentElement!.parentElement).toContainElement(account);
     const accountLine = byId("pr-account-suggested").parentElement!.parentElement!.parentElement!;

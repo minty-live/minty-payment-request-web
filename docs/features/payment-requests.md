@@ -172,12 +172,13 @@ the fallback's "may show as overdue" - are gone). A supplier not on the list is 
 2026-12-10. The API always fills
 the due date once it has an invoice date (printed, else invoice date + terms, else the invoice
 date); a period-only bill's invoice date is the period's last day. Other filled fields keep the teal ring.
-Typing takes a field's outline away; Clear its orange; another file all of them. **Confirm**
+Typing takes a field's outline away; another file all of them. No Clear on the line (the user,
+2026-12-11; `@minty/shared` v0.64.2): the person empties or changes the field themselves. **Confirm**
 (the owner, 2026-12-02; `@minty/shared` v0.46): an amber "Please check" line (the read is unsure;
-never a teal one) has Confirm in Clear's design - under the sentence on a phone, at the line's end
+never a teal one) has Confirm as underlined words - under the sentence on a phone, at the line's end
 from `sm`; on the **text fields (invoice date, due date, amount, description) it sits inside the
-input** at its right edge (the user, 2026-12-10; `InFieldConfirm`, `DateTextField`'s `children`),
-and on the account code just left of its arrow (`ThemedSelect`'s `trailing`; the focus a press hands
+input** at its right edge as an outline pill (the user, 2026-12-10, the pill 2026-12-11; `InFieldConfirm`, `DateTextField`'s `children`),
+and on the account code just left of its arrow (`ThemedSelect`'s `trailing`, a `w-24` slot; the focus a press hands
 back never opens the list) - named "Confirm the description" etc. so it is never the form's Confirm; it keeps the
 value and takes the ring and line away. The form's Confirm with any amber suggestion unconfirmed is
 **refused** (the user, 2026-12-07; until then a warning with Confirm anyway): "Confirm the
@@ -201,8 +202,8 @@ no-evidence line. Nothing is blocked.
   account (by code, from the select's options) - only an **empty** field, or one still at its
   **untouched default** (today's invoice date, the company's default account). Re-picking a
   default counts as touching it. A filled field gets the teal ring and "AI suggested. Please
-  check." (the user, 2026-12-10: every field, any band, teal or orange; `AI_SUGGESTED_CHECK`) with Clear; Clear puts a
-  default back. Editing a field makes it the person's. A field holding the person's value keeps
+  check." (the user, 2026-12-10: every field, any band, teal or orange; `AI_SUGGESTED_CHECK`), no Clear (12-11).
+  Editing a field makes it the person's. A field holding the person's value keeps
   it, and the invoice's different reading is offered in a grey note with "Use the value from the
   invoice"; the low band only offers. An amount in another currency than the company's is only
   offered. The supplier's line is the phrase alone, even when the invoice prints another name than the

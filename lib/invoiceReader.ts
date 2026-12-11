@@ -104,7 +104,6 @@ export const INVOICE_LATCH = createReaderLatch("minty.prw.invoice-reader");
 
 // The words (Part 10 §10.25, Part 11 §11.22-11.25, Part 15 §15.14: no "AI", no confidence numbers).
 // While reading: the shared reading cat's (2026-11-26).
-export const CLEAR_LABEL = "Clear the suggested value for this field";
 export const USE_LABEL = "Use the value from the invoice";
 
 export const EMPTY_INVOICE: InvoiceValues = {

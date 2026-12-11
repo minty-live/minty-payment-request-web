@@ -343,7 +343,7 @@ export function ThemedSelect({
             </span>
             {trailing ? (
               <span
-                className="relative w-20 shrink-0"
+                className="relative w-24 shrink-0"
                 onClickCapture={() => {
                   quietFocus.current = true;
                   // only the focus this press causes: never a later one
