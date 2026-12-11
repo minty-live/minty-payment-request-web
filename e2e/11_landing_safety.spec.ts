@@ -76,8 +76,15 @@ test("the handoff stores the session the way the app expects it", async ({ page,
   const token = jar.find((c) => c.name === "billing_token")!;
   expect(token).toBeDefined();
   expect(token.path).toBe("/");
-  // Eight hours, matching the cookie's documented lifetime.
-  expect(Math.round(token.expires - Date.now() / 1000)).toBeGreaterThan(28_000);
+  // The cookie lives exactly as long as the token in it (lib/auth.ts `secondsUntilExpiry`): the
+  // hand-off token's `exp`, 30 minutes - no longer the old eight hours (60-minute sign-in,
+  // owner's S2, 2026-11-19).
+  const payload = JSON.parse(
+    Buffer.from(decodeURIComponent(token.value).split(".")[1], "base64url").toString(),
+  ) as { exp: number };
+  expect(Math.abs(token.expires - payload.exp)).toBeLessThanOrEqual(2);
+  expect(Math.round(token.expires - Date.now() / 1000)).toBeGreaterThan(1_700);
+  expect(Math.round(token.expires - Date.now() / 1000)).toBeLessThanOrEqual(1_800);
   expect(token.sameSite).toBe("Lax");
   // Not Secure over http, which is how the local stack and this test are served.
   expect(token.secure).toBe(false);
