@@ -238,8 +238,8 @@ and the browser-Back sentinel) is minty-web's now (`docs/features/payment-settin
 - [ ] A 401 while reading My Profile/overview is retried once via refresh, then — if still
       failing — sends the browser back to Minty; the header initials' own read never redirects
       the page on failure.
-- [ ] The subscription notice on landing (`past_due` / `pending_cancel` only — no trial kind)
-      shows the right copy for each kind, and its button reaches the right module settings page
+- [ ] The subscription notice on landing (`past_due` only — no trial kind, nothing for a
+      module cancelled by choice) shows the right copy, and its button reaches the right module settings page
       through Minty's handoff; a failed notice fetch shows nothing (not an error banner).
 
 ## Payer-portal redirects ([payer-portal.md](payer-portal.md))

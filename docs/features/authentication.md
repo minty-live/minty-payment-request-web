@@ -133,8 +133,8 @@ The landing page's subscription notice (`lib/subscriptionNotice.ts`,
 `GET /api/entities/<id>/subscription-notice` (`SUBSCRIPTION_API_URL`, `lib/env.ts`) with the same
 JWT: Minty signed it with the shared key, so the API verifies it, and a token that names no
 company is held to the caller's membership of the company in the path. (Until 2026-10-06 it
-read Flask's `/api/entity/<id>/subscription-notice`, which is deleted.) Two kinds come back,
-`past_due` and `pending_cancel` (no trial kind since 2026-10-01). Its button opens
+read Flask's `/api/entity/<id>/subscription-notice`, which is deleted.) One kind comes back,
+`past_due` (no trial kind since 2026-10-01, no `pending_cancel` since 2026-12-11). Its button opens
 `settings_path` - a Flask path with its own query (`/handoff/minty-web?next=<the module page>&entity_id=<id>`)
 
 - through `/entity/<id>/enter` (`buildMintyEnterUrl`, which URL-encodes it whole as `next`). A

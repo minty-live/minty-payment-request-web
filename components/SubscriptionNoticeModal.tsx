@@ -29,8 +29,8 @@ const itemTitleClass: Record<NoticeSeverity, string> = {
  * Subscription notice for the Payment landing page.
  *
  * Same list Minty's Petty Cash dashboard renders, from the same builder — a company
- * can be past due on one module and winding down another, so every applicable item
- * is shown rather than just the worst.
+ * can be past due on more than one module, so every applicable item is shown rather
+ * than just the worst.
  *
  * The action goes back to Minty, not to this app's settings: subscription management
  * lives there. `buildMintyEnterUrl` wraps the path so the billing token buys a Flask

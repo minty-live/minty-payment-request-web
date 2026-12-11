@@ -18,10 +18,11 @@ import { env } from "./env";
 export type NoticeSeverity = "critical" | "warning" | "info";
 
 /**
- * The two kinds the engines still emit. No trial kind any more (`trial_ending`, `needs_card`,
- * `needs_consent` were retired - the user's decision, 2026-10-01).
+ * The one kind the engine still emits. No trial kind any more (`trial_ending`, `needs_card`,
+ * `needs_consent` were retired - the user's decision, 2026-10-01), and no `pending_cancel`
+ * (a module cancelled by choice says nothing - the user's decision, 2026-12-11).
  */
-export type NoticeKind = "past_due" | "pending_cancel";
+export type NoticeKind = "past_due";
 
 export type SubscriptionNoticeItem = {
   kind: NoticeKind;

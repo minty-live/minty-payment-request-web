@@ -1,7 +1,7 @@
 // The subscription notice (components/SubscriptionNoticeModal.tsx).
 //
 // Two rules carry the component. Every applicable item is shown, not just the worst, because a
-// company can be past due on one module and winding down another. And only the payer gets a
+// company can be past due on more than one module. And only the payer gets a
 // button, because the server refuses everybody else - so for anyone else the dialog names who
 // to ask rather than offering a click that fails.
 //
@@ -77,7 +77,7 @@ describe("the dialog", () => {
     show(
       notice({
         severity: "warning",
-        items: [item({ severity: "warning", kind: "pending_cancel" })],
+        items: [item({ severity: "warning" })],
       }),
     );
 
@@ -90,12 +90,10 @@ describe("the dialog", () => {
         items: [
           item({ title: "A payment did not go through" }),
           item({
-            kind: "pending_cancel",
-            severity: "warning",
             module_code: "PETTY_CASH",
             module: "Petty Cash",
-            title: "Petty Cash ends on 21 Oct",
-            detail: "It stays available until then.",
+            title: "Petty Cash payment failed",
+            detail: "Pay by 21 Oct to keep access.",
           }),
         ],
       }),
@@ -104,7 +102,7 @@ describe("the dialog", () => {
     const items = within(dialog()).getAllByRole("listitem");
     expect(items).toHaveLength(2);
     expect(items[0]).toHaveTextContent("A payment did not go through");
-    expect(items[1]).toHaveTextContent("Petty Cash ends on 21 Oct");
+    expect(items[1]).toHaveTextContent("Petty Cash payment failed");
   });
 
   it("shows each item's own words, title and detail", () => {
