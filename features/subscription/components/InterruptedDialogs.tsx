@@ -3,7 +3,7 @@
 // COPY of minty-web/features/subscription/components/InterruptedDialogs.tsx (2026-10-01) - lifted into @minty/shared at Part 3 step 4;
 // change all three (minty-web, here, Flask's port: Minty static/js/minty_dialog.js + static/css/minty_dialog.css).
 // Only `LeaveDialog` is copied - the detail page's edit mode since 2026-11-17 (Payment Settings moved to the hub).
-// Local change: it portals itself to <body> in a `relative z-[250]` layer above the sidebar drawer, marked
+// Local change: it portals itself to <body> in a `relative` layer (z 250, or `zIndex`) above the sidebar drawer, marked
 // `data-leave-dialog` so `@minty/shared/leaveGuard` never holds a click inside it.
 
 /**
@@ -24,10 +24,19 @@ export const LEAVE_BODY_2 = "Your changes will be lost if you leave this page.";
 export const DISCARD_CHANGES = "Discard changes";
 export const GO_BACK_UPPER = "Go Back";
 
-export function LeaveDialog({ onDiscard, onStay }: { onDiscard: () => void; onStay: () => void }) {
+export function LeaveDialog({
+  onDiscard,
+  onStay,
+  zIndex = 250,
+}: {
+  onDiscard: () => void;
+  onStay: () => void;
+  /** Its layer: 250 (above the sidebar drawer); 440 over Add Payment (z 300), like the app's other questions. */
+  zIndex?: number;
+}) {
   if (typeof document === "undefined") return null;
   return createPortal(
-    <div className="relative z-[250]" data-leave-dialog="">
+    <div className="relative" style={{ zIndex }} data-leave-dialog="">
       <ConfirmDialog
         title={<span data-modal="leave">{LEAVE_TITLE}</span>}
         image="dont"
