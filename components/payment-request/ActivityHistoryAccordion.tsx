@@ -41,6 +41,17 @@ function publishVerb(detail: string): string {
   return "published";
 }
 
+/**
+ * The server moves a request back to Draft when its attachments didn't all upload (2026-12-11):
+ * "Back to draft: some attachments didn't upload (was submitted)". Any other status change keeps
+ * the plain words.
+ */
+function statusChangedVerb(detail: string): string {
+  return /^Back to draft: some attachments didn't upload/.test(detail.trim())
+    ? "moved it back to Draft because some attachments didn't upload"
+    : "changed the status";
+}
+
 /** "a payment of HKD 1,200.00" from the backend's "Payment of 1200.00 …", else "a payment". */
 function paymentSubject(detail: string, currencyCode: string): string {
   const m = detail.match(/Payment of ([\d,.]+)/);
@@ -66,11 +77,21 @@ const ACTION_MAP: Record<
   marked_paid: { verb: "marked as paid", subject: () => "" },
   voided: { verb: "voided", subject: () => "" },
   cancelled: { verb: "cancelled", subject: () => "" },
-  status_changed: { verb: "changed the status", subject: () => "" },
+  status_changed: { verb: statusChangedVerb, subject: () => "" },
   published_to_xero: { verb: publishVerb, subject: () => "to Xero" },
   attachment_uploaded: {
     verb: "uploaded",
     subject: (d) => d.match(/File '(.+?)'/)?.[1] || "attachment",
+  },
+  // a file a save was about to upload, and one that didn't arrive (2026-12-11; the API's
+  // bills/services/expected_files.py writes "File '<name>' expected" / "… didn't upload")
+  attachment_expected: {
+    verb: "started uploading",
+    subject: (d) => d.match(/File '(.+?)'/)?.[1] || "an attachment",
+  },
+  attachment_upload_failed: {
+    verb: "couldn't upload",
+    subject: (d) => d.match(/File '(.+?)'/)?.[1] || "an attachment",
   },
   attachment_deleted: {
     verb: "removed",

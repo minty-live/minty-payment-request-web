@@ -157,6 +157,14 @@ WHERE id = '<id>';` plus `SELECT * FROM pettycashv3.bill_line WHERE bill_id = '<
       modal.
 - [ ] The attachment preview renders PDFs (pdf.js) and images inline, and upload/delete on an
       attachment works from the same card.
+- [ ] A request with no file shows "No invoice attached" and (detail page, editor) **Upload
+      one** opens the upload dialog in edit mode; a file that can't be linked shows
+      "{name} couldn't load." and can still be removed in edit mode.
+- [ ] Confirm with a file that fails to upload leaves a **draft** (the draft opens), never a
+      submitted request without a file; deleting a submitted request's only file is refused.
+- [ ] A failed upload (or a closed browser, after 2 minutes) shows every member "Files didn't
+      upload" on every page; its link opens the request's upload dialog; Close hides it until a
+      reload; uploading the file again stops it. Check at 360, 768 and 1440 px.
 - [ ] **No file ever leaves the app.** On every preview surface — Add Payment Request, the
       upload-invoice modal, a bank slip (staged and saved), the detail page and easy view —
       **View full** opens a full-screen preview _in the same tab_: no new tab opens and

@@ -659,13 +659,6 @@ export function createBill(payload: BillCreatePayload): Promise<BillDetail> {
   });
 }
 
-export function submitBill(payload: BillCreatePayload): Promise<BillDetail> {
-  return apiFetch<BillDetail>("/bills/submit/", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
 export function saveBillDraft(payload: Partial<BillCreatePayload>): Promise<BillDetail> {
   return apiFetch<BillDetail>("/bills/draft/", {
     method: "POST",
@@ -730,6 +723,29 @@ export async function uploadBillAttachments(
     method: "POST",
     body: form,
   });
+}
+
+/**
+ * The files a save is about to upload (`POST /bills/{id}/attachments/expected`, the user,
+ * 2026-12-11): the server notes each in the bill's history, so a file that never arrives - an
+ * upload failed, or the browser closed first - is known. Re-sending a missing file adds nothing.
+ */
+export async function expectBillAttachments(billId: string, names: string[]): Promise<void> {
+  await apiFetch<void>(`/bills/${billId}/attachments/expected`, {
+    method: "POST",
+    body: JSON.stringify({ names }),
+  });
+}
+
+/** A payment request whose attachments didn't all upload, for `MissingAttachmentsNotice`. */
+export type MissingAttachmentsBill = { id: string; reference: string };
+
+/**
+ * The company's payment requests missing attachments (`POST /bills/attachments-missing/`; a POST
+ * because the server also moves such a request back to Draft when it may).
+ */
+export function fetchMissingAttachments(): Promise<MissingAttachmentsBill[]> {
+  return apiFetch<MissingAttachmentsBill[]>("/bills/attachments-missing/", { method: "POST" });
 }
 
 /**

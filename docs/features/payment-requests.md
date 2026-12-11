@@ -273,22 +273,38 @@ An untouched form is never shown as an error.
   (wrong type or too big), which is the path a test covers.
 
 Two buttons: **Save as draft** (`POST /api/bills/draft/`, nothing validated) and
-**Confirm** (`POST /api/bills/submit/`): the form validates the amount, supplier, account,
-both dates and _at least one attachment_ before sending, shows each field's error inline
-(`role="alert"`), uploads the files right after the bill exists, then opens the new
-request's detail page. A file that fails to upload is named in a warning toast and the
-request stays submitted without it; the API then refuses to **publish** a request with no
-attachment ("Add the invoice attachment to publish this payment request.", owner 2026-10-27),
-which every publish path shows as an error toast in those words.
+**Confirm**: the form validates the amount, supplier, account, both dates and _at least one
+attachment_ before sending and shows each field's error inline (`role="alert"`); then it
+saves a draft (`POST /api/bills/draft/`), uploads the files, and only when every file is in
+submits it (`PUT /api/bills/{id}` `status=submitted` - the API refuses a submit with no file,
+2026-12-11), then opens the new request's detail page. A file that fails to upload leaves the
+request a **draft** and the draft opens, where the missing-attachments notice (below) asks
+to upload it again. A refused submit says "Saved as a draft, but
+it wasn't submitted: {reason}". The API also refuses to **publish** a request with no
+attachment ("Add the invoice attachment to publish this payment request.", owner 2026-10-27).
 
 The files go up **one per call** (`lib/uploadAttachments.ts` `uploadEachAttachment`), so one
-refused file does not take the others with it. The request exists by then, so a failed file is
-never "didn't save": Confirm shows a warning toast - "Payment request for {supplier} sent, but
-{files} didn't upload. Edit the request and add it again." - and still opens the request; Save
-as draft says "Draft saved, but {files} didn't upload. Edit the draft and add it again." and
-opens the draft (only a clean draft just closes the dialog). Until 2026-10-20 both were only
-logged. The detail page's Save and a draft's Submit do the same: the save finishes (the bill is
-re-read, edit mode closes) and a warning names the files to add again.
+refused file does not take the others with it. The draft exists by then, so a failed file is
+never "didn't save" (Confirm: above); Save as draft opens the draft and the notice asks (only
+a clean draft just closes the dialog). Until 2026-10-20 both were only
+logged. The detail page's Save and a draft's Submit (and a returned request's Save, which
+re-submits it) save the fields first with no status, upload, then remove the files taken off
+(uploads before deletes: the API keeps a submitted request's last file), and only then PUT
+`status=submitted`: a failed upload stops there, the server moves a returned (or submitted)
+request not on Xero back to Draft, and the notice asks (`sendFilesThenSubmit` /
+`warnNotSubmitted`).
+
+**Files that didn't upload (the user, 2026-12-11).** Before uploading, `uploadEachAttachment`
+tells the API which files are coming (`POST /bills/{id}/attachments/expected`), so a file that
+never arrives - a failed upload, or the browser closed first - is on record there.
+`MissingAttachmentsNotice` (mounted by `app/entity/[ref]/[slug]/layout.tsx`, on minty-web's
+`ConfirmDialog`) asks `POST /bills/attachments-missing/` on every company page and after every
+upload (`announceAttachmentsChanged`) and shows every member "Some attachments didn't upload
+for {Payment No.}. Click here to upload them again." (several: one link each). The link opens
+the request with `?upload=1`: edit mode with the upload dialog, for someone who may edit it.
+**Close** hides it until the next page load; it stops once the files are uploaded again. The request's History says "{name} started uploading {file}", "{name} couldn't upload
+{file}" and "System moved it back to Draft because some attachments didn't upload"
+(`ActivityHistoryAccordion.tsx`).
 
 ## The detail page (`/entity/<shortid>/<name>/payment-request/<Payment No.>`)
 
@@ -334,7 +350,12 @@ is fresh.
 - the attachment preview (`InvoiceAttachmentPreview.tsx`, PDFs rendered with pdf.js from
   `/public/pdfjs` — `@minty/shared/pdfPreview`'s `PdfJsCanvasPreview`; images inline) with upload / delete
   (`UploadInvoiceAttachmentModal`, `AttachmentDeleteConfirmModal`) — the bytes are fetched
-  through the backend's `…/preview/` proxy;
+  through the backend's `…/preview/` proxy. With no file it says **No invoice attached**,
+  and on the detail page (not Easy View, not for read-only users) a **Upload one** button
+  opens edit mode with the upload dialog (2026-12-11; was a grey "Invoice attachment
+  preview" placeholder). A file whose link the API couldn't make (empty `download_url`) is a
+  tile "{name} couldn't load. Refresh the page to try again." with no View full - still
+  selectable in edit mode so it can be removed;
 - the details card (`PaymentRequestDetailedInfo.tsx`, editable in place). Editing the
   supplier (here and in Easy View's draft edit) needs a pick from the list, or a new supplier,
   only when its text changed from the saved one (owner's decision): a changed name with no
@@ -423,7 +444,7 @@ simply not among the restored ones.
 
 Just before a bill is saved, the API warns when another bill (not voided, not this one) has the
 same date, supplier and amount - only once all three are filled in. Add Payment's Save as Draft
-and Confirm (`POST /bills/draft/`, `POST /bills/submit/`) and the detail page's and Easy View's
+and Confirm (`POST /bills/draft/`, Confirm's first step) and the detail page's and Easy View's
 Save Changes / Submit (`PUT /bills/{id}`) may answer 409 `{detail, duplicates: [{id, reference,
 contact, amount, invoice_date}]}` with nothing saved (`duplicateBillsOf` in `lib/api.ts` reads
 it from `ApiError.body`). The form asks with

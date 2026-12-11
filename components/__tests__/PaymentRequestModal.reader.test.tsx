@@ -87,7 +87,8 @@ function serve({
       seen.extracts.push(init?.body as FormData);
       return extract();
     }
-    if (path.endsWith("/bills/submit/")) {
+    // Confirm's first step saves the request as a draft (2026-12-11); a PUT then submits it
+    if (path.endsWith("/bills/draft/")) {
       seen.submits.push(JSON.parse(String(init?.body)));
       return json(201, bill());
     }

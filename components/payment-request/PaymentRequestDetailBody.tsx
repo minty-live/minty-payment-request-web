@@ -82,7 +82,7 @@ import {
 import { useToast } from "@/components/Toast";
 import { useCompanyPages } from "@/lib/useCompanyPages";
 import { isVoidStatus } from "@/lib/companyPages";
-import { joinNames, uploadEachAttachment } from "@/lib/uploadAttachments";
+import { announceAttachmentsChanged, uploadEachAttachment } from "@/lib/uploadAttachments";
 import { forgetRequest, rememberRequest, useRequestId } from "@/lib/useRequestId";
 import {
   ACCOUNT_EMPTY,
@@ -215,7 +215,7 @@ function PaymentRequestDetailCardSkeleton() {
 
 function serverBillAttachmentsFingerprint(rows: BillAttachment[]): string {
   return [...rows]
-    .filter((ba) => ba.attachment?.download_url)
+    .filter((ba) => ba.attachment)
     .map((ba) => `${ba.id}:${ba.attachment.download_url}`)
     .sort()
     .join("\0");
@@ -634,9 +634,11 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
   const mapServerAttachmentsToPreviewItems = useCallback(
     (serverAttachments: BillAttachment[]): InvoiceAttachmentPreviewItem[] =>
       serverAttachments
-        .filter((ba) => ba.attachment?.download_url)
+        // a file whose link the API couldn't make stays, as "couldn't load" (2026-12-11)
+        .filter((ba) => ba.attachment)
         .map((ba) => ({
           url: ba.attachment.download_url,
+          unavailable: !ba.attachment.download_url || undefined,
           name: ba.attachment.original_name,
           mime: ba.attachment.mime_type || "application/octet-stream",
           // a PDF is drawn through the API; so is an iPhone HEIC the browser can't draw (as JPEG)
@@ -656,6 +658,64 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
     await Promise.all(pending.map((id) => deleteBillAttachment(rid, id)));
     pendingBillAttachmentDeletesRef.current.clear();
   }, []);
+
+  /**
+   * After the details are saved: the staged files up, then the removals (the server keeps a
+   * request's last file, so a replacement goes in before the old one comes off), then - when
+   * `submit` and only once every file is in - the move to "submitted" (the user, 2026-12-11).
+   * A file that fails, or a refused submit, leaves the request as it was (draft or returned).
+   */
+  const sendFilesThenSubmit = useCallback(
+    async (
+      submit: boolean,
+    ): Promise<{ notUploaded: string[]; notSubmitted: string | null; submitted?: BillDetail }> => {
+      if (!requestId) return { notUploaded: [], notSubmitted: null };
+      const stagedForApi = attachments.filter(
+        (a): a is InvoiceAttachmentPreviewItem & { pendingFile: File } =>
+          Boolean(a.pendingUploadKey && a.pendingFile),
+      );
+      const notUploaded = await uploadEachAttachment(
+        requestId,
+        stagedForApi.map((a) => a.pendingFile),
+      );
+      for (const a of stagedForApi) {
+        if (a.url.startsWith("blob:")) URL.revokeObjectURL(a.url);
+      }
+      await commitPendingAttachmentDeletes(requestId);
+      if (!submit || notUploaded.length > 0) return { notUploaded, notSubmitted: null };
+      try {
+        // the duplicate question was asked (or wasn't needed) on the details save just now
+        const submitted = await updateBill(requestId, {
+          status: "submitted",
+          confirm_duplicate: true,
+        });
+        return { notUploaded, notSubmitted: null, submitted };
+      } catch (e) {
+        console.error("Saved but not submitted:", e);
+        return {
+          notUploaded,
+          notSubmitted: e instanceof ApiError ? e.message : "Mind trying again?",
+        };
+      }
+    },
+    [requestId, attachments, commitPendingAttachmentDeletes],
+  );
+
+  /** A save that was to submit but didn't: why, and what to do. */
+  const warnNotSubmitted = useCallback(
+    (notUploaded: string[], notSubmitted: string | null) => {
+      if (notUploaded.length > 0) {
+        // on record at the server: MissingAttachmentsNotice asks to upload it again (2026-12-11)
+        announceAttachmentsChanged();
+      } else if (notSubmitted) {
+        showToast(
+          `I saved your payment request, but it wasn't submitted: ${notSubmitted}`,
+          "warning",
+        );
+      }
+    },
+    [showToast],
+  );
 
   useEffect(() => {
     pendingBillAttachmentDeletesRef.current.clear();
@@ -892,33 +952,18 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
       if (!requestId || !bill || !draft) return;
       setIsSaving(true);
       try {
+        // Saving a returned bill moves it back to "submitted" (Payment Requested) - any role may.
+        // That move comes LAST, once every staged file is in (the user, 2026-12-11).
+        const submits =
+          overrideStatus === "submitted" || (!overrideStatus && bill.status === "returned");
         const payload = buildBillUpdatePayload(bill, draft, decimals);
-        if (overrideStatus) {
+        if (overrideStatus && !submits) {
           (payload as typeof payload & { status?: string }).status = overrideStatus;
         }
-        // When saving a returned bill, fold the status transition into the
-        // updateBill call so ALL roles (not just elevated) can save and move
-        // the bill back to "submitted" (Payment Requested).
-        if (!overrideStatus && bill.status === "returned") {
-          (payload as typeof payload & { status?: string }).status = "submitted";
-        }
         if (confirmDuplicate) payload.confirm_duplicate = true;
-        const updated = await updateBill(requestId, payload);
-        await commitPendingAttachmentDeletes(requestId);
-
-        const stagedForApi = attachments.filter(
-          (a): a is InvoiceAttachmentPreviewItem & { pendingFile: File } =>
-            Boolean(a.pendingUploadKey && a.pendingFile),
-        );
-        // The request is saved by now: a file that fails is reported once the save finishes
-        // (below), never as "didn't save".
-        const notUploaded = await uploadEachAttachment(
-          requestId,
-          stagedForApi.map((a) => a.pendingFile),
-        );
-        for (const a of stagedForApi) {
-          if (a.url.startsWith("blob:")) URL.revokeObjectURL(a.url);
-        }
+        let updated = await updateBill(requestId, payload);
+        const { notUploaded, notSubmitted, submitted } = await sendFilesThenSubmit(submits);
+        if (submitted) updated = submitted;
 
         const blobsForIndexedDb = attachments.filter(
           (a) => a.url.startsWith("blob:") && !a.pendingUploadKey,
@@ -967,11 +1012,10 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
         setAccountCodeError(null);
         setSubmitAttemptFieldErrors(null);
         bumpAudit();
-        if (notUploaded.length > 0) {
-          showToast(
-            `I saved your payment request, but ${joinNames(notUploaded)} didn't upload. Edit the request and add ${notUploaded.length > 1 ? "them" : "it"} again.`,
-            "warning",
-          );
+        if (submits) {
+          warnNotSubmitted(notUploaded, notSubmitted);
+        } else if (notUploaded.length > 0) {
+          announceAttachmentsChanged();
         }
       } catch (e) {
         if (askDuplicate(e, "save")) return;
@@ -996,7 +1040,8 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
       loadPayments,
       loadAttachmentsFromIndexedDb,
       onBillUpdated,
-      commitPendingAttachmentDeletes,
+      sendFilesThenSubmit,
+      warnNotSubmitted,
       mapServerAttachmentsToPreviewItems,
       showToast,
       decimals,
@@ -1135,27 +1180,15 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
 
     setIsSubmittingDraft(true);
     try {
+      // the details first, then the files, then - only with every file in - the submit
+      // (the user, 2026-12-11)
       const payload = buildBillUpdatePayload(bill, info, decimals);
-      const updated = await updateBill(requestId, {
+      let updated = await updateBill(requestId, {
         ...payload,
-        status: "submitted",
         ...(confirmDuplicate ? { confirm_duplicate: true } : {}),
       });
-      await commitPendingAttachmentDeletes(requestId);
-
-      const stagedForApi = attachments.filter(
-        (a): a is InvoiceAttachmentPreviewItem & { pendingFile: File } =>
-          Boolean(a.pendingUploadKey && a.pendingFile),
-      );
-      // The request is saved by now: a file that fails is reported once the save finishes
-      // (below), never as "didn't save".
-      const notUploaded = await uploadEachAttachment(
-        requestId,
-        stagedForApi.map((a) => a.pendingFile),
-      );
-      for (const a of stagedForApi) {
-        if (a.url.startsWith("blob:")) URL.revokeObjectURL(a.url);
-      }
+      const { notUploaded, notSubmitted, submitted } = await sendFilesThenSubmit(true);
+      if (submitted) updated = submitted;
 
       const blobsForIndexedDb = attachments.filter(
         (a) => a.url.startsWith("blob:") && !a.pendingUploadKey,
@@ -1203,12 +1236,7 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
       setSubmitAttemptFieldErrors(null);
       await loadPayments();
       bumpAudit();
-      if (notUploaded.length > 0) {
-        showToast(
-          `I submitted your payment request, but ${joinNames(notUploaded)} didn't upload. Edit the request and add ${notUploaded.length > 1 ? "them" : "it"} again.`,
-          "warning",
-        );
-      }
+      warnNotSubmitted(notUploaded, notSubmitted);
     } catch (e) {
       if (askDuplicate(e, "submit")) return;
       if (isDuplicateBillReferenceError(e)) {
@@ -1241,7 +1269,8 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
     loadAttachmentsFromIndexedDb,
     bumpAudit,
     onBillUpdated,
-    commitPendingAttachmentDeletes,
+    sendFilesThenSubmit,
+    warnNotSubmitted,
     mapServerAttachmentsToPreviewItems,
     showToast,
     decimals,
@@ -1395,6 +1424,30 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
   const handleOpenUploadAttachment = useCallback(() => {
     setUploadAttachmentOpen(true);
   }, []);
+
+  /** "No invoice attached"'s Upload one: into edit mode, with the upload dialog open. */
+  const handleUploadFromEmpty = useCallback(() => {
+    if (!isEditing) handleEdit();
+    setUploadAttachmentOpen(true);
+  }, [isEditing, handleEdit]);
+
+  // MissingAttachmentsNotice's link (`?upload=1`, 2026-12-11): once the request is here, the
+  // upload dialog opens (for someone who may edit it), and the address drops the flag.
+  const uploadAsked = useRef(false);
+  useEffect(() => {
+    if (uploadAsked.current || loadingBill || !bill) return;
+    const query = new URLSearchParams(window.location.search);
+    if (query.get("upload") !== "1") return;
+    uploadAsked.current = true;
+    query.delete("upload");
+    const rest = query.toString();
+    window.history.replaceState(
+      window.history.state,
+      "",
+      `${window.location.pathname}${rest ? `?${rest}` : ""}${window.location.hash}`,
+    );
+    if (!detailToolbarActionsDisabled) handleUploadFromEmpty();
+  }, [loadingBill, bill, detailToolbarActionsDisabled, handleUploadFromEmpty]);
 
   const handleConfirmDeleteAttachments = useCallback(() => {
     if (selectedAttachmentIndices.length === 0) return;
@@ -1558,6 +1611,7 @@ export function PaymentRequestDetailBody({ onBillUpdated }: PaymentRequestDetail
             editMode={isEditing}
             selectedIndices={selectedAttachmentIndices}
             onSelectedIndicesChange={setSelectedAttachmentIndices}
+            onUpload={detailToolbarActionsDisabled ? undefined : handleUploadFromEmpty}
             showViewFullButton
             className="h-full min-h-[min(45dvh,22rem)] sm:min-h-[min(55dvh,30rem)] lg:min-h-[min(70vh,40rem)]"
           />

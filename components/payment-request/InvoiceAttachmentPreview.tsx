@@ -16,6 +16,8 @@ export type InvoiceAttachmentPreviewItem = AttachmentPreviewItem & {
   billAttachmentId?: string;
   pendingUploadKey?: string;
   pendingFile?: File;
+  /** The API couldn't make this file's link (`download_url` ""): drawn as "couldn't load". */
+  unavailable?: boolean;
 };
 
 type InvoiceAttachmentPreviewProps = {
@@ -38,6 +40,8 @@ type InvoiceAttachmentPreviewProps = {
   isLoadingAttachments?: boolean;
   /** Show attachment selection checkboxes (used in Edit mode). */
   editMode?: boolean;
+  /** With no file at all, "No invoice attached" offers "Upload one", which calls this. */
+  onUpload?: () => void;
   selectedIndices?: number[];
   onSelectedIndicesChange?: (next: number[]) => void;
 };
@@ -107,6 +111,7 @@ export function InvoiceAttachmentPreview({
   editMode = false,
   selectedIndices,
   onSelectedIndicesChange,
+  onUpload,
 }: InvoiceAttachmentPreviewProps) {
   const { scale, scrollRef, touchHandlers } = usePinchZoom();
   /** When set, the full-screen viewer shows this attachment. */
@@ -228,15 +233,32 @@ export function InvoiceAttachmentPreview({
                       />
                     </label>
                   ) : null}
-                  {showViewFullButton && !editMode ? (
-                    <ViewFullButton
-                      name={item.name || `attachment ${i + 1}`}
-                      onClick={() => setViewFullIndex(i)}
-                    />
-                  ) : null}
-                  <PreviewBlock {...item} />
+                  {item.unavailable ? (
+                    // the API couldn't make its link: said, never dropped (2026-12-11)
+                    <div className="flex min-h-40 w-full flex-col items-center justify-center gap-1 bg-surface-sunk px-4 py-8 text-center text-sm text-text-muted">
+                      <span
+                        className="material-symbols-outlined text-[32px] text-text-disabled"
+                        aria-hidden
+                      >
+                        broken_image
+                      </span>
+                      <span className="break-all font-medium text-text-primary">{`${item.name || `Attachment ${i + 1}`} couldn't load.`}</span>
+                      <span>Refresh the page to try again.</span>
+                    </div>
+                  ) : (
+                    <>
+                      {showViewFullButton && !editMode ? (
+                        <ViewFullButton
+                          name={item.name || `attachment ${i + 1}`}
+                          onClick={() => setViewFullIndex(i)}
+                        />
+                      ) : null}
+                      <PreviewBlock {...item} />
+                    </>
+                  )}
                 </>
               ) : (
+                // no file at all (2026-12-11; was a blank "Invoice attachment preview" frame)
                 <div className="flex aspect-[3/4] w-full flex-col items-center justify-center gap-2 bg-surface-sunk px-4 text-center text-sm text-text-muted">
                   <span
                     className="material-symbols-outlined text-[40px] text-text-disabled"
@@ -244,8 +266,16 @@ export function InvoiceAttachmentPreview({
                   >
                     description
                   </span>
-                  <span>Invoice attachment preview</span>
-                  <span className="text-xs text-text-muted">Pinch to zoom on mobile</span>
+                  <span className="font-medium text-text-primary">No invoice attached</span>
+                  {onUpload ? (
+                    <button
+                      type="button"
+                      onClick={onUpload}
+                      className="min-h-11 rounded-md px-3 text-sm font-semibold text-text-link hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-border-focus"
+                    >
+                      Upload one
+                    </button>
+                  ) : null}
                 </div>
               )}
             </figure>

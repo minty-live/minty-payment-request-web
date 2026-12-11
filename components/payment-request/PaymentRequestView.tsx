@@ -133,10 +133,12 @@ function mapBillAttachmentsToPreviewItems(
   billId: string,
   serverAttachments: BillAttachment[],
 ): InvoiceAttachmentPreviewItem[] {
+  // a file whose link the API couldn't make stays, as "couldn't load" (2026-12-11)
   return serverAttachments
-    .filter((ba) => ba.attachment?.download_url)
+    .filter((ba) => ba.attachment)
     .map((ba) => ({
       url: ba.attachment.download_url,
+      unavailable: !ba.attachment.download_url || undefined,
       name: ba.attachment.original_name,
       mime: ba.attachment.mime_type || "application/octet-stream",
       // a PDF is drawn through the API; so is an iPhone HEIC the browser can't draw (as JPEG)

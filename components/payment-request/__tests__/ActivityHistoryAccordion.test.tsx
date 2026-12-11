@@ -199,6 +199,41 @@ describe("what it shows", () => {
     expect(within(list()).getByText("old.png")).toBeInTheDocument();
   });
 
+  it("says which file a save started uploading, and which didn't arrive (2026-12-11)", async () => {
+    fetchMock.mockImplementation(async () =>
+      answer(200, [
+        audit({ id: "a1", action: "attachment_expected", detail: "File 'invoice.pdf' expected" }),
+        audit({
+          id: "a2",
+          action: "attachment_upload_failed",
+          detail: "File 'invoice.pdf' didn't upload",
+        }),
+        audit({
+          id: "a3",
+          action: "status_changed",
+          detail: "Back to draft: some attachments didn't upload (was submitted)",
+          user_id: null as unknown as string,
+          user_name: null as unknown as string,
+          user_email: null as unknown as string,
+        }),
+        audit({ id: "a4", action: "status_changed", detail: "" }),
+      ]),
+    );
+    show();
+    await userEvent.click(header());
+
+    await waitFor(() => expect(list()).toBeInTheDocument());
+    const lines = within(list())
+      .getAllByRole("paragraph")
+      .map((p) => p.textContent);
+    expect(lines).toEqual([
+      "Olive Vine started uploading invoice.pdf",
+      "Olive Vine couldn't upload invoice.pdf",
+      "System moved it back to Draft because some attachments didn't upload",
+      "Olive Vine changed the status",
+    ]);
+  });
+
   it("tells a Xero republish from a first publish", async () => {
     fetchMock.mockImplementation(async () =>
       answer(200, [

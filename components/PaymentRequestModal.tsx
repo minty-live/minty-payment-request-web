@@ -39,7 +39,7 @@ import {
   fetchSuggestedBillReference,
   isDuplicateBillReferenceError,
   saveBillDraft,
-  submitBill,
+  updateBill,
 } from "@/lib/api";
 import type { EntityBillContact } from "@/lib/api";
 import { DateTextField } from "@/components/DateTextField";
@@ -111,7 +111,7 @@ import {
   type NewContact,
 } from "@/lib/invoiceReader";
 import { useCompanyPages } from "@/lib/useCompanyPages";
-import { joinNames, uploadEachAttachment } from "@/lib/uploadAttachments";
+import { announceAttachmentsChanged, uploadEachAttachment } from "@/lib/uploadAttachments";
 import { useToast } from "@/components/Toast";
 import {
   ACCOUNT_EMPTY,
@@ -1036,11 +1036,9 @@ export function PaymentRequestModal({
       onSaveDraft?.();
       onClose();
       if (notUploaded.length > 0) {
-        // The draft exists; only the file is missing - open it, so it can be added there.
-        showToast(
-          `Draft saved, but ${joinNames(notUploaded)} didn't upload. Edit the draft and add ${notUploaded.length > 1 ? "them" : "it"} again.`,
-          "warning",
-        );
+        // The draft exists; only the file is missing - open it. The server has it on record, so
+        // MissingAttachmentsNotice asks to upload it again (the user, 2026-12-11).
+        announceAttachmentsChanged();
         router.push(pages.request(bill.id, bill.reference));
       }
     } catch (err) {
@@ -1106,7 +1104,10 @@ export function PaymentRequestModal({
 
       const selectedContact = contactsMap.get(contact);
       const contactName = selectedContact?.name ?? contact;
-      const bill = await submitBill({
+      // Saved as a draft, the files uploaded, and only then submitted (the user, 2026-12-11): an
+      // upload that dies can no longer leave a "Payment Requested" without its invoice - the API
+      // refuses that move without a file, and the person is left with the draft to finish.
+      const bill = await saveBillDraft({
         contact: readContactNow?.name ?? contactName,
         xero_contact_id: selectedContact?.xero_contact_id || undefined,
         new_contact_token: readContactNow?.token,
@@ -1114,8 +1115,8 @@ export function PaymentRequestModal({
         amount: amountStr,
         currency_code: entityCurrency,
         exchange: converted ? exchangeFields(converted) : undefined,
-        invoice_date: invoiceDate || null,
-        due_date: dueDate || null,
+        invoice_date: invoiceDate || undefined,
+        due_date: dueDate || undefined,
         reference: billNo,
         confirm_duplicate: confirmDuplicate || undefined,
         xero_account_code: acctCode || undefined,
@@ -1145,15 +1146,36 @@ export function PaymentRequestModal({
         console.error("Could not store attachments for preview:", e);
       }
 
+      // saved for real either way: the browser's copy goes
       draftClearRef.current?.();
+      const keptAsDraft = (why: string) => {
+        onSaveDraft?.();
+        onClose();
+        showToast(why, "warning");
+        router.push(pages.request(bill.id, bill.reference));
+      };
+      if (notUploaded.length > 0) {
+        // still a draft, and MissingAttachmentsNotice asks to upload it again (2026-12-11)
+        announceAttachmentsChanged();
+        onSaveDraft?.();
+        onClose();
+        router.push(pages.request(bill.id, bill.reference));
+        return;
+      }
+      try {
+        // the duplicate question was asked (or wasn't needed) on the draft save just now
+        await updateBill(bill.id, { status: "submitted", confirm_duplicate: true });
+      } catch (e) {
+        console.error("Saved as a draft but not submitted:", e);
+        keptAsDraft(
+          e instanceof ApiError
+            ? `Saved as a draft, but it wasn't submitted: ${e.message}`
+            : "Saved as a draft, but it wasn't submitted. Open it and submit again.",
+        );
+        return;
+      }
       onConfirm?.();
       onClose();
-      if (notUploaded.length > 0) {
-        showToast(
-          `Payment request for ${contactName} sent, but ${joinNames(notUploaded)} didn't upload. Edit the request and add ${notUploaded.length > 1 ? "them" : "it"} again.`,
-          "warning",
-        );
-      }
       router.push(pages.request(bill.id, bill.reference));
     } catch (err) {
       if (duplicates.ask(err, "confirm")) return;

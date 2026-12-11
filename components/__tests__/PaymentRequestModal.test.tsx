@@ -37,16 +37,18 @@ const fetchMock = vi.fn<typeof fetch>();
 const answer = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
-type Posted = { path: string; body: unknown };
+type Posted = { path: string; body: unknown; method?: string };
 
 function serve({
-  submit,
   draft,
+  submit,
   currency,
   upload,
 }: {
-  submit?: () => Response;
+  /** `POST /bills/draft/`: Save as Draft, and Confirm's first step (2026-12-11). */
   draft?: () => Response;
+  /** `PUT /bills/{id}` with `status: "submitted"`: Confirm's last step, after the uploads. */
+  submit?: () => Response;
   currency?: () => Response;
   /** `POST /bills/{id}/attachments`; given the one file the call carries. */
   upload?: (file: File) => Response;
@@ -64,6 +66,10 @@ function serve({
     if (path.includes("/entity-bill-accounts/")) return answer(200, entityBillAccounts());
     if (path.endsWith("/bills/suggested-reference/")) return answer(200, { reference: "MBIOVI-1" });
     if (path.endsWith("/currencies/")) return answer(200, []);
+    if (init?.method === "PUT" && /\/bills\/[^/]+$/.test(path)) {
+      posted.push({ path, body: JSON.parse(String(init.body)), method: "PUT" });
+      return (submit ?? (() => answer(200, bill({ status: "submitted" }))))();
+    }
     if (init?.method === "POST") {
       // An upload's body is FormData, which only a string body could be parsed from.
       posted.push({
@@ -75,9 +81,6 @@ function serve({
         return (upload ?? (() => answer(201, [billAttachment()])))(sent as File);
       }
       if (path.endsWith("/bills/draft/")) return (draft ?? (() => answer(201, bill())))();
-      if (path.endsWith("/bills/submit/") || path.endsWith("/bills/")) {
-        return (submit ?? (() => answer(201, bill())))();
-      }
     }
     return answer(200, {});
   });
@@ -263,7 +266,7 @@ describe("what it refuses", () => {
 });
 
 describe("saving a draft", () => {
-  it("posts to the draft endpoint, not the submit one", async () => {
+  it("posts to the draft endpoint and never submits it", async () => {
     const { posted } = serve();
     show();
     await userEvent.type(within(dialog()).getByPlaceholderText("0.00"), "6000");
@@ -272,7 +275,7 @@ describe("saving a draft", () => {
 
     await waitFor(() => expect(posted.length).toBeGreaterThan(0));
     expect(posted[0].path).toContain("/bills/draft/");
-    expect(posted.every((p) => !p.path.endsWith("/bills/submit/"))).toBe(true);
+    expect(posted.every((p) => p.method !== "PUT")).toBe(true);
   });
 
   it("does not insist on the fields a submitted request needs", async () => {
@@ -363,16 +366,14 @@ describe("uploading the invoice after the request exists", () => {
 
   // 2026-11-03 walk: a new request's line was saved with the account's code and no name.
   it("sends the account's name on the line as well as its code", async () => {
-    const { posted } = serve({ submit: () => answer(201, SENT) });
+    const { posted } = serve({ draft: () => answer(201, SENT) });
     show();
     await fillForConfirm(file("invoice.pdf", "application/pdf"));
 
     await userEvent.click(confirm());
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE));
-    const sent = posted.find(
-      (p) => p.path.endsWith("/bills/submit/") || p.path.endsWith("/bills/"),
-    );
+    const sent = posted.find((p) => p.path.endsWith("/bills/draft/"));
     expect((sent?.body as { line_items: unknown[] }).line_items[0]).toMatchObject({
       account_code: "429",
       account_name: "General Expenses",
@@ -380,7 +381,7 @@ describe("uploading the invoice after the request exists", () => {
   });
 
   it("posts the file to the new request's attachments and opens it, with no warning", async () => {
-    const { posted } = serve({ submit: () => answer(201, SENT) });
+    const { posted } = serve({ draft: () => answer(201, SENT) });
     show();
     await fillForConfirm(file("invoice.pdf", "application/pdf"));
 
@@ -391,22 +392,84 @@ describe("uploading the invoice after the request exists", () => {
     expect(warning()).toBeNull();
   });
 
-  it("says the file didn't upload when the server fails, and still opens the request", async () => {
-    serve({ submit: () => answer(201, SENT), upload: () => answer(500, { detail: "boom" }) });
+  it("saves a draft, uploads, then submits it - in that order", async () => {
+    const { posted } = serve({ draft: () => answer(201, SENT) });
+    show();
+    await fillForConfirm(file("invoice.pdf", "application/pdf"));
+
+    await userEvent.click(confirm());
+
+    await waitFor(() => expect(onConfirm).toHaveBeenCalled());
+    expect(posted.map((p) => `${p.method ?? "POST"} ${p.path}`)).toEqual([
+      "POST /api/v1/bills/draft/",
+      // the server notes the files first, so one that never arrives is known (2026-12-11)
+      "POST /api/v1/bills/bill-sent/attachments/expected",
+      "POST /api/v1/bills/bill-sent/attachments",
+      "PUT /api/v1/bills/bill-sent",
+    ]);
+    expect(posted[1].body).toEqual({ names: ["invoice.pdf"] });
+    // the duplicate question was answered (or not needed) on the first save
+    expect(posted[3].body).toEqual({ status: "submitted", confirm_duplicate: true });
+    expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE);
+  });
+
+  /** The files the server was told to expect, call by call. */
+  const expected = (posted: Posted[]) =>
+    posted.filter((p) => p.path.endsWith("/attachments/expected")).map((p) => p.body);
+  /** MissingAttachmentsNotice is asked again (lib/uploadAttachments). */
+  const recheck = vi.fn();
+  beforeEach(() => {
+    recheck.mockClear();
+    window.addEventListener("prw:attachments-changed", recheck);
+    return () => window.removeEventListener("prw:attachments-changed", recheck);
+  });
+
+  it("keeps it a draft when the file didn't upload, and the notice asks to upload again", async () => {
+    const { posted } = serve({
+      draft: () => answer(201, SENT),
+      upload: () => answer(500, { detail: "boom" }),
+    });
+    onConfirm.mockClear();
+    onSaveDraft.mockClear();
     show();
     await fillForConfirm(file("invoice.pdf", "application/pdf"));
 
     await userEvent.click(confirm());
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE));
+    expect(posted.some((p) => p.method === "PUT")).toBe(false);
+    expect(onConfirm).not.toHaveBeenCalled();
+    expect(onSaveDraft).toHaveBeenCalled();
+    expect(expected(posted)).toEqual([{ names: ["invoice.pdf"] }]);
+    expect(recheck).toHaveBeenCalled();
+    // MissingAttachmentsNotice says it, not a toast
+    expect(warning()).toBeNull();
+  });
+
+  it("keeps it a draft when the submit is refused, with the server's reason", async () => {
+    serve({
+      draft: () => answer(201, SENT),
+      submit: () =>
+        answer(422, {
+          detail: "Add the invoice attachment before you submit this payment request.",
+        }),
+    });
+    onConfirm.mockClear();
+    show();
+    await fillForConfirm(file("invoice.pdf", "application/pdf"));
+
+    await userEvent.click(confirm());
+
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE));
+    expect(onConfirm).not.toHaveBeenCalled();
     expect(warning()?.textContent).toContain(
-      "Payment request for ABC Furniture sent, but invoice.pdf didn't upload. Edit the request and add it again.",
+      "Saved as a draft, but it wasn't submitted: Add the invoice attachment before you submit this payment request.",
     );
   });
 
-  it("says the same when the server refuses the file", async () => {
-    serve({
-      submit: () => answer(201, SENT),
+  it("does the same when the server refuses the file", async () => {
+    const { posted } = serve({
+      draft: () => answer(201, SENT),
       upload: () => answer(422, { detail: "Files need to be under 10MB." }),
     });
     show();
@@ -415,12 +478,13 @@ describe("uploading the invoice after the request exists", () => {
     await userEvent.click(confirm());
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE));
-    expect(warning()?.textContent).toContain("invoice.pdf didn't upload");
+    expect(posted.some((p) => p.method === "PUT")).toBe(false);
+    expect(recheck).toHaveBeenCalled();
   });
 
-  it("names only the file that failed when several were sent", async () => {
+  it("expects every file, and still leaves it a draft when one of several failed", async () => {
     const { posted } = serve({
-      submit: () => answer(201, SENT),
+      draft: () => answer(201, SENT),
       upload: (f) =>
         f.name === "second.pdf" ? answer(500, { detail: "boom" }) : answer(201, [billAttachment()]),
     });
@@ -434,13 +498,17 @@ describe("uploading the invoice after the request exists", () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith(REQUEST_PAGE));
     expect(uploads(posted)).toHaveLength(2);
-    expect(warning()?.textContent).toContain("but second.pdf didn't upload");
-    expect(warning()?.textContent).not.toContain("first.pdf");
+    expect(posted.some((p) => p.method === "PUT")).toBe(false);
+    expect(expected(posted)).toEqual([{ names: ["first.pdf", "second.pdf"] }]);
+    expect(recheck).toHaveBeenCalled();
   });
 
   it("opens a saved draft whose file didn't upload, so it can be added again", async () => {
     const draft = bill({ id: "bill-draft", reference: "PR-0101", status: "draft" });
-    serve({ draft: () => answer(201, draft), upload: () => answer(500, { detail: "boom" }) });
+    const { posted } = serve({
+      draft: () => answer(201, draft),
+      upload: () => answer(500, { detail: "boom" }),
+    });
     show();
     await userEvent.type(within(dialog()).getByPlaceholderText("0.00"), "6000");
     await attach(file("invoice.pdf", "application/pdf"));
@@ -453,9 +521,8 @@ describe("uploading the invoice after the request exists", () => {
       ),
     );
     expect(onClose).toHaveBeenCalled();
-    expect(warning()?.textContent).toContain(
-      "Draft saved, but invoice.pdf didn't upload. Edit the draft and add it again.",
-    );
+    expect(expected(posted)).toEqual([{ names: ["invoice.pdf"] }]);
+    expect(recheck).toHaveBeenCalled();
   });
 });
 
@@ -901,7 +968,7 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
   });
 
   it("Confirm asks with the API's sentence and the matching bill, and sends nothing more", async () => {
-    const { posted } = serve({ submit: firstAsks() });
+    const { posted } = serve({ draft: firstAsks() });
     show();
     await fillForConfirm();
 
@@ -910,13 +977,13 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
     const asked = await question();
     expect(asked).toHaveTextContent(SENTENCE);
     expect(asked).toHaveTextContent("PR-0002 · ABC Furniture · HKD 6,000.00 · 03 Mar 2026");
-    expect(saves(posted, "/bills/submit/")).toHaveLength(1);
+    expect(saves(posted, "/bills/draft/")).toHaveLength(1);
     expect(saves(posted, "/attachments")).toHaveLength(0);
     expect(onConfirm).not.toHaveBeenCalled();
   });
 
   it("Save anyway sends the same body with confirm_duplicate, then carries on as a normal save", async () => {
-    const { posted } = serve({ submit: firstAsks() });
+    const { posted } = serve({ draft: firstAsks() });
     show();
     await fillForConfirm();
     await userEvent.click(confirm());
@@ -924,7 +991,7 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
     await userEvent.click(within(await question()).getByRole("button", { name: "Save anyway" }));
 
     await waitFor(() => expect(onConfirm).toHaveBeenCalled());
-    const [first, second] = saves(posted, "/bills/submit/");
+    const [first, second] = saves(posted, "/bills/draft/");
     expect(second.body).toEqual({ ...(first.body as object), confirm_duplicate: true });
     expect(first.body).not.toHaveProperty("confirm_duplicate");
     expect(saves(posted, "/attachments")).toHaveLength(1);
@@ -932,7 +999,7 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
   });
 
   it("Go back sends nothing, and the dialog keeps everything typed", async () => {
-    const { posted } = serve({ submit: firstAsks() });
+    const { posted } = serve({ draft: firstAsks() });
     show();
     await fillForConfirm();
     await userEvent.click(confirm());
@@ -940,14 +1007,14 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
     await userEvent.click(within(await question()).getByRole("button", { name: "Go back" }));
 
     expect(screen.queryByRole("alertdialog", { name: "Save it anyway?" })).toBeNull();
-    expect(saves(posted, "/bills/submit/")).toHaveLength(1);
+    expect(saves(posted, "/bills/draft/")).toHaveLength(1);
     expect(within(dialog()).getByPlaceholderText("0.00")).toHaveValue("6,000.00");
     expect(onClose).not.toHaveBeenCalled();
     expect(confirm()).toBeEnabled();
   });
 
   it("Escape on the question is its Go back: the form stays open", async () => {
-    serve({ submit: firstAsks() });
+    serve({ draft: firstAsks() });
     show();
     await fillForConfirm();
     await userEvent.click(confirm());
@@ -1134,7 +1201,7 @@ describe("the auto-saved draft", () => {
   });
 
   it("Confirm clears it too", async () => {
-    serve({ submit: () => answer(201, bill({ id: "bill-sent", reference: "PR-0100" })) });
+    serve({ draft: () => answer(201, bill({ id: "bill-sent", reference: "PR-0100" })) });
     render(<Harness />);
     await suggested();
     await userEvent.type(within(dialog()).getByPlaceholderText("0.00"), "6000");

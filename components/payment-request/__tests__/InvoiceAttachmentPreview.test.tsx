@@ -204,3 +204,52 @@ describe("what it draws", () => {
     expect(screen.getByRole("button", { name: /View full — attachment 1/ })).toBeInTheDocument();
   });
 });
+
+// MBIREB-222813101226 (2026-12-10) had no file, and the page drew a blank "Invoice attachment
+// preview" frame as if one were coming; a file whose link the API couldn't make was dropped
+// without a word. Both now say what is there (the user, 2026-12-11).
+describe("when there is nothing to draw", () => {
+  it("says no invoice is attached, rather than a blank preview frame", () => {
+    show({ attachments: [] });
+
+    expect(screen.getByText("No invoice attached")).toBeInTheDocument();
+    expect(screen.queryByText("Invoice attachment preview")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Upload one" })).toBeNull();
+  });
+
+  it("offers Upload one when the page can take a file", async () => {
+    const onUpload = vi.fn();
+    show({ attachments: [], onUpload });
+
+    await userEvent.click(screen.getByRole("button", { name: "Upload one" }));
+
+    expect(onUpload).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows a file that couldn't load by its name, with no view-full", () => {
+    show({
+      attachments: [
+        { url: "", name: "invoice-abc.pdf", mime: "application/pdf", unavailable: true },
+      ],
+      showViewFullButton: true,
+    });
+
+    expect(screen.getByText("invoice-abc.pdf couldn't load.")).toBeInTheDocument();
+    expect(screen.getByText("Refresh the page to try again.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /View full/ })).toBeNull();
+    expect(screen.queryByText("No invoice attached")).toBeNull();
+  });
+
+  it("still lets a file that couldn't load be ticked for deletion in edit mode", () => {
+    show({
+      attachments: [
+        { url: "", name: "invoice-abc.pdf", mime: "application/pdf", unavailable: true },
+      ],
+      editMode: true,
+    });
+
+    expect(
+      screen.getByRole("checkbox", { name: "Select attachment invoice-abc.pdf" }),
+    ).toBeInTheDocument();
+  });
+});

@@ -414,8 +414,10 @@ describe("editing it", () => {
     }
   });
 
-  it("says a file that didn't upload needs adding again - not that the request didn't save", async () => {
+  it("has the notice ask about a file that didn't go up - not that the request didn't save", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
+    const recheck = vi.fn();
+    window.addEventListener("prw:attachments-changed", recheck);
     const { calls } = serve({ upload: () => answer(500, { detail: "boom" }) });
     show();
     await loaded();
@@ -432,11 +434,9 @@ describe("editing it", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
-    await waitFor(() =>
-      expect(document.querySelector("[data-toast-type='warning']")).toHaveTextContent(
-        "I saved your payment request, but receipt.pdf didn't upload. Edit the request and add it again.",
-      ),
-    );
+    await waitFor(() => expect(recheck).toHaveBeenCalled());
+    window.removeEventListener("prw:attachments-changed", recheck);
+    expect(document.querySelector("[data-toast-type='warning']")).toBeNull();
     expect(calls.some((c) => c.method === "PUT")).toBe(true);
     expect(calls.some((c) => c.method === "POST" && c.path.endsWith("/attachments"))).toBe(true);
     expect(document.querySelector("[data-toast-type='error']")).toBeNull();
@@ -900,9 +900,164 @@ describe("the duplicate reminder before a save (owner's decisions doc DUP1, 2026
 
     await userEvent.click(within(await question()).getByRole("button", { name: "Save anyway" }));
 
-    await waitFor(() => expect(puts(calls)).toHaveLength(2));
-    expect(puts(calls)[1].body).toMatchObject({ status: "submitted", confirm_duplicate: true });
+    // the details (asked, then saved anyway), then the submit on its own (2026-12-11)
+    await waitFor(() => expect(puts(calls)).toHaveLength(3));
     expect(puts(calls)[0].body).not.toHaveProperty("confirm_duplicate");
+    expect(puts(calls)[0].body).not.toHaveProperty("status");
+    expect(puts(calls)[1].body).toMatchObject({ confirm_duplicate: true });
+    expect(puts(calls)[1].body).not.toHaveProperty("status");
+    expect(puts(calls)[2].body).toEqual({ status: "submitted", confirm_duplicate: true });
+  });
+});
+
+// A request is "Payment Requested" only with its file (the user, 2026-12-11): the details are
+// saved, the files sent, the removals made, and only then the status moves - so a file that
+// fails leaves the request a draft (or returned), never submitted without it.
+describe("submitting only once the files are in", () => {
+  const warning = () => document.querySelector("[data-toast-type='warning']");
+  const sends = (calls: Call[]) =>
+    calls
+      .filter((c) => c.method !== "GET")
+      .map((c) => `${c.method} ${c.path.replace(`/api/v1/bills/${BILL_ID}`, "")}`);
+  const RETURNED = bill({
+    id: BILL_ID,
+    status: "returned",
+    contact: "Young Bros Transport",
+    reference: "PR-0001",
+    attachments: [billAttachment()],
+  });
+
+  async function stageFile(name = "receipt.pdf") {
+    await userEvent.click(screen.getByRole("button", { name: "Add more attachments" }));
+    const upload = await screen.findByRole("dialog");
+    await userEvent.upload(
+      within(upload).getByLabelText("Choose files to attach"),
+      new File(["x"], name, { type: "application/pdf" }),
+    );
+    await userEvent.click(within(upload).getByRole("button", { name: "Upload" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  }
+
+  it("a draft's Submit saves the details, then submits on its own", async () => {
+    const draft = bill({
+      id: BILL_ID,
+      status: "draft",
+      contact: "Young Bros Transport",
+      reference: "PR-0001",
+      attachments: [billAttachment()],
+    });
+    const { calls } = serve({ detail: draft });
+    show();
+    await loaded();
+
+    await userEvent.click(await screen.findByRole("button", { name: /^Submit/ }));
+
+    await waitFor(() => expect(sends(calls)).toEqual(["PUT ", "PUT "]));
+    expect(calls[0].body).not.toHaveProperty("status");
+    expect(calls[1].body).toEqual({ status: "submitted", confirm_duplicate: true });
+    expect(warning()).toBeNull();
+  });
+
+  it("a returned request's Save sends the file before it moves back to Payment Requested", async () => {
+    const { calls } = serve({ detail: RETURNED });
+    show();
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByDisplayValue("Corporate stationery and printer supplies");
+    await stageFile();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(sends(calls)).toEqual([
+        "PUT ",
+        "POST /attachments/expected",
+        "POST /attachments",
+        "PUT ",
+      ]),
+    );
+    expect(calls[0].body).not.toHaveProperty("status");
+    expect(calls[3].body).toEqual({ status: "submitted", confirm_duplicate: true });
+  });
+
+  it("a file that didn't upload is not re-submitted, and the notice is asked again", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const recheck = vi.fn();
+    window.addEventListener("prw:attachments-changed", recheck);
+    const { calls } = serve({ detail: RETURNED, upload: () => answer(500, { detail: "boom" }) });
+    show();
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByDisplayValue("Corporate stationery and printer supplies");
+    await stageFile();
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() => expect(recheck).toHaveBeenCalled());
+    window.removeEventListener("prw:attachments-changed", recheck);
+    expect(sends(calls)).toEqual(["PUT ", "POST /attachments/expected", "POST /attachments"]);
+    expect(calls[0].body).not.toHaveProperty("status");
+    vi.restoreAllMocks();
+  });
+
+  it("a refused submit leaves it as it was, with the server's reason", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    let puts = 0;
+    serve({
+      detail: RETURNED,
+      save: () =>
+        puts++ === 0
+          ? answer(200, RETURNED)
+          : answer(422, {
+              detail: "Add the invoice attachment before you submit this payment request.",
+            }),
+    });
+    show();
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByDisplayValue("Corporate stationery and printer supplies");
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(warning()).toHaveTextContent(
+        "I saved your payment request, but it wasn't submitted: Add the invoice attachment before you submit this payment request.",
+      ),
+    );
+    vi.restoreAllMocks();
+  });
+
+  it("puts a replacement in before taking the only file off", async () => {
+    const { calls } = serve({
+      detail: bill({
+        id: BILL_ID,
+        status: "submitted",
+        contact: "Young Bros Transport",
+        reference: "PR-0001",
+        attachments: [billAttachment()],
+      }),
+    });
+    show();
+    await loaded();
+    await userEvent.click(screen.getByRole("button", { name: "Edit" }));
+    await screen.findByDisplayValue("Corporate stationery and printer supplies");
+    await stageFile("new-invoice.pdf");
+    await userEvent.click(await screen.findByLabelText("Select attachment invoice.pdf"));
+    await userEvent.click(screen.getByRole("button", { name: "Delete attachment" }));
+    await userEvent.click(
+      within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Delete" }),
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+
+    await waitFor(() =>
+      expect(sends(calls)).toEqual([
+        "PUT ",
+        "POST /attachments/expected",
+        "POST /attachments",
+        "DELETE /attachments/bill-attachment-1",
+      ]),
+    );
   });
 });
 
@@ -1093,5 +1248,81 @@ describe("the auto-saved draft of an edit", () => {
     expect(screen.getByText(DESCRIPTION)).toBeInTheDocument();
     expect(screen.queryByDisplayValue("Half-typed")).toBeNull();
     noNotice();
+  });
+});
+
+describe("the invoice panel with nothing to draw (2026-12-11)", () => {
+  const withFiles = (attachments: ReturnType<typeof billAttachment>[]) =>
+    bill({
+      id: BILL_ID,
+      status: "submitted",
+      contact: "Young Bros Transport",
+      reference: "PR-0001",
+      attachments,
+    });
+
+  it("shows a file whose link couldn't be made, by name, instead of dropping it", async () => {
+    const broken = billAttachment();
+    serve({
+      detail: withFiles([{ ...broken, attachment: { ...broken.attachment, download_url: "" } }]),
+    });
+    show();
+    await loaded();
+
+    expect(await screen.findByText("invoice.pdf couldn't load.")).toBeInTheDocument();
+    expect(screen.queryByText("No invoice attached")).toBeNull();
+  });
+
+  it("says no invoice is attached, and Upload one opens editing with the upload dialog", async () => {
+    serve({ detail: withFiles([]) });
+    show();
+    await loaded();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Upload one" }));
+
+    const upload = await screen.findByRole("dialog");
+    expect(within(upload).getByLabelText("Choose files to attach")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save Changes" })).toBeInTheDocument();
+  });
+
+  it("offers no Upload one on a request that can't be edited (voided)", async () => {
+    serve({ detail: { ...withFiles([]), status: "void" } });
+    show();
+    await loaded();
+
+    expect(await screen.findByText("No invoice attached")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Upload one" })).toBeNull();
+  });
+});
+
+describe("arriving from the missing-attachments notice (?upload=1, 2026-12-11)", () => {
+  const draft = bill({
+    id: BILL_ID,
+    status: "draft",
+    contact: "Young Bros Transport",
+    reference: "PR-0001",
+    attachments: [],
+  });
+
+  it("opens editing with the upload dialog, and drops the flag from the address", async () => {
+    window.history.replaceState(null, "", "/?upload=1");
+    serve({ detail: draft });
+    show();
+    await loaded();
+
+    const upload = await screen.findByRole("dialog");
+    expect(within(upload).getByLabelText("Choose files to attach")).toBeInTheDocument();
+    expect(window.location.search).toBe("");
+  });
+
+  it("opens nothing on a request that can't be edited", async () => {
+    window.history.replaceState(null, "", "/?upload=1");
+    serve({ detail: { ...draft, status: "void" } });
+    show();
+    await loaded();
+
+    expect(await screen.findByText("No invoice attached")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.location.search).toBe("");
   });
 });

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 
+import { MissingAttachmentsNotice } from "@/components/payment-request/MissingAttachmentsNotice";
 import { ENTITY_NAME_COOKIE_NAME } from "@/lib/auth";
 
 /**
@@ -14,6 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: { template: `%s - ${company}`, default: `Payment Request - ${company}` } };
 }
 
+/** Every company page also asks about attachments that didn't upload (the user, 2026-12-11). */
 export default function CompanyLayout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return children;
+  return (
+    <>
+      {children}
+      <MissingAttachmentsNotice />
+    </>
+  );
 }
