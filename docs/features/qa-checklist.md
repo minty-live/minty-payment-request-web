@@ -108,25 +108,14 @@ WHERE id = '<id>';` plus `SELECT * FROM pettycashv3.bill_line WHERE bill_id = '<
       columns exist on `attachment` but this path never sets them, so don't expect a
       soft-deleted row to show up instead.
 
-## Auto-saved drafts ([payment-requests.md](payment-requests.md#auto-saved-drafts-owners-decisions-doc-l1-2026-11-20))
+## No auto-save ([payment-requests.md](payment-requests.md#no-auto-save-the-user-2026-12-11))
 
-- [ ] Add Payment: type a description and an amount, attach a file, wait 3 seconds, reload,
-      open Add Payment: the fields and the file are back at once, with no notice and nothing to
-      pick (the user, 2026-11-24); the suggested Payment No. stays unless one was typed. Nothing
-      was sent to the API before Save.
-- [ ] Add Payment: the X, Escape and the backdrop keep the draft; Cancel throws it away; Save
-      as Draft and Confirm clear it (the next Add Payment opens empty).
-- [ ] A request's Edit: change a field, take a file off and stage one, reload: the page opens
-      in edit mode with all three, no notice. Save Changes, or
-      Cancel → Discard changes, clears it.
-- [ ] Save the request in another tab, then reload the first one: the saved request shows, not
-      in edit mode, no notice; the draft is gone (dropped silently).
-- [ ] Easy View: a draft's inline edit is kept and put back the same way when the card opens.
-- [ ] Sign out from the sidebar and sign back in: nothing is put back anywhere. Let the session
-      expire instead (or answer a 401 with `reason: "session_expired"`): the draft is put back.
-- [ ] Another person signing in on the same browser never gets the first person's draft.
-- [ ] 360, 768 and 1440 px: the notice wraps, its two buttons are 44px and nothing scrolls
-      sideways.
+- [ ] Add Payment: type a description and an amount, attach a file, wait 3 seconds, close with
+      the X (then Escape, then the backdrop): each next Add Payment opens empty, with a fresh
+      Payment No. Reload and open it: still empty.
+- [ ] The Draft tab lists only what Save as Draft saved; opening one there shows its details.
+- [ ] A request's Edit and Easy View's draft edit: change a field, reload: the request shows as
+      saved, not in edit mode.
 
 ## The detail page ([payment-requests.md](payment-requests.md))
 
