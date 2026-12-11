@@ -302,7 +302,8 @@ never arrives - a failed upload, or the browser closed first - is on record ther
 upload (`announceAttachmentsChanged`) and shows every member "Some attachments didn't upload
 for {Payment No.}. Click here to upload them again." (several: one link each). The link opens
 the request with `?upload=1`: edit mode with the upload dialog, for someone who may edit it.
-**Close** hides it until the next page load; it stops once the files are uploaded again. The request's History says "{name} started uploading {file}", "{name} couldn't upload
+**Close** hides it until the next page load; it stops once the files are uploaded again. A
+request past Draft with no file at all is listed too (one from before the record). The request's History says "{name} started uploading {file}", "{name} couldn't upload
 {file}" and "System moved it back to Draft because some attachments didn't upload"
 (`ActivityHistoryAccordion.tsx`).
 
