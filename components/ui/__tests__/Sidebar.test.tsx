@@ -148,13 +148,17 @@ describe("the menu's items", () => {
     expect(screen.getByRole("group", { name: "Payment Request" })).toBeInTheDocument();
   });
 
-  it("drop the Petty Cash group when the company has not got that module", async () => {
+  // @minty/shared v0.67 (the user, 2026-12-12): a module the company has not got is still drawn,
+  // greyed, without its pages - Activate in their place for a viewer who may manage subscriptions.
+  it("grey the Petty Cash group, without its pages, when the company has not got that module", async () => {
     setAuth(unsignedToken({ petty_cash_enabled: false }), ENTITY_ID, ENTITY_NAME);
 
     show();
     await openMenu();
 
-    expect(screen.queryByRole("group", { name: "Petty Cash" })).not.toBeInTheDocument();
+    const petty = within(screen.getByRole("group", { name: "Petty Cash" }));
+    expect(petty.queryByRole("link", { name: "Dashboard" })).not.toBeInTheDocument();
+    expect(petty.queryByRole("link", { name: "Reports" })).not.toBeInTheDocument();
     expect(screen.getByRole("group", { name: "Payment Request" })).toBeInTheDocument();
   });
 
